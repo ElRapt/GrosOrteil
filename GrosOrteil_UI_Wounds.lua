@@ -1,0 +1,371 @@
+-- Local RP wound journal. This view never writes combat state or transmits notes.
+local _, ns = ...
+
+local REGIONS = {
+  {"Tête", 130, 420, 50, 75}, {"Torse", 130, 275, 50, 120},
+  {"Bras gauche", 75, 300, 50, 120}, {"Bras droit", 185, 300, 50, 120},
+  {"Main gauche", 40, 180, 50, 100}, {"Main droite", 215, 180, 50, 100},
+  {"Jambe gauche", 100, 50, 50, 130}, {"Jambe droite", 155, 50, 50, 130},
+  {"Pied gauche", 110, 0, 40, 50}, {"Pied droit", 150, 0, 50, 50},
+}
+local SEVERITY = {
+  none = {"Aucune", .68, .73, .78}, unknown = {"Inconnue", .74, .77, .81},
+  benign = {"Bénigne", .50, .83, .58}, moderate = {"Modérée", .96, .80, .35},
+  severe = {"Sévère", 1, .61, .32}, critical = {"Critique", .99, .39, .39},
+  deadly = {"Mortelle", .82, .58, .98},
+}
+local STATUS = {
+  bandaged = "Bandée", bleeding = "Saignement", broken_bone = "Fracture",
+  burn = "Brûlure", scarred = "Cicatrice", poisoned = "Empoisonnée", infected = "Infectée",
+}
+local IMPORT_ERRORS = {
+  legacy_unavailable = "Les données FleshWound ne sont pas chargées.",
+  legacy_no_profile = "Aucun profil FleshWound actif pour ce personnage.",
+  legacy_invalid = "Le profil FleshWound n’a pas pu être lu.",
+  storage_unavailable = "Le stockage de GrosOrteil est indisponible.",
+}
+local TGA = "Interface\\AddOns\\GrosOrteil\\Textures\\FleshWoundBody.tga"
+local ROWS = 4
+
+function ns.UI_BuildWoundsTab(ctx)
+  local W, Theme, C = ns.Wounds, ns.Theme, ctx.C
+  local page, button = ctx.page, ctx.mkButton
+  local ui = { regions = {}, rows = {}, statuses = {} }
+  ns.UI.wounds = ui
+  local severityRank = {}
+  for i, key in ipairs(W.SEVERITIES) do severityRank[key] = i end
+
+  -- A fixed, centered sheet with a vertical scroll at minimum window height.
+  local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+  scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -24, 0)
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(438, 370); scroll:SetScrollChild(child)
+  local root = CreateFrame("Frame", nil, child)
+  root:SetSize(420, 366); root:SetPoint("TOP", child, "TOP", 0, -3)
+  local function sizeChild()
+    local width = scroll:GetWidth()
+    if width and width >= 432 then child:SetWidth(width) end
+  end
+  scroll:HookScript("OnSizeChanged", sizeChild)
+
+  local function label(parent, text, x, y, width, color)
+    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    fs:SetWidth(width); fs:SetJustifyH("LEFT"); fs:SetText(text)
+    Theme.BindColor(fs, "SetTextColor", color or C.TEXT_LABEL, 1)
+    return fs
+  end
+  local function panel(parent, x, y, w, h)
+    local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y); f:SetSize(w, h)
+    f:SetBackdrop({ bgFile = ctx.TEX.FLAT, edgeFile = ctx.TEX.FLAT, edgeSize = 1 })
+    Theme.ApplyNoteSkin(f, .90)
+    return f
+  end
+  local function compact(b, width)
+    b._fs:SetWidth(width - 8); b._fs:SetMaxLines(1)
+    return b
+  end
+  local function quietText(text)
+    return (text:gsub("[\r\n]+", " "):gsub("|", "||"))
+  end
+  Theme.SectionHeader(root, "Blessures RP", -3, 420)
+  label(root, "Notes privées et sans effet sur les PV, les seuils ou les soins.", 0, -29, 420, C.TEXT_DIM)
+  local left = panel(root, 0, -49, 157, 265)
+  local right = panel(root, 165, -49, 255, 265)
+  local filter, offset, draft, pendingDelete, pendingImport = nil, 1, nil, false, false
+  local refresh
+
+  local scale = .42
+  local body = left:CreateTexture(nil, "ARTWORK")
+  body:SetSize(300 * scale, 500 * scale); body:SetTexture(TGA)
+  body:SetPoint("TOP", left, "TOP", 0, -19)
+  for id, region in ipairs(REGIONS) do
+    local regionId = id
+    local hot = CreateFrame("Button", nil, left)
+    hot:SetSize(region[4] * scale, region[5] * scale)
+    hot:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", region[2] * scale, region[3] * scale)
+    local tint = hot:CreateTexture(nil, "ARTWORK"); tint:SetAllPoints(hot)
+    local number = hot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    number:SetPoint("CENTER"); number:SetText(id)
+    local highlight = hot:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(hot); highlight:SetColorTexture(1, .85, .60, .30)
+    hot.tint, hot.number = tint, number
+    hot:SetScript("OnClick", function()
+      if draft then
+        draft.region = regionId; pendingDelete = false
+      else
+        filter = regionId; offset = 1; pendingImport = false
+      end
+      refresh()
+    end)
+    hot:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:ClearLines()
+      GameTooltip:AddLine(region[1])
+      GameTooltip:AddLine(self.summary or "Aucune note pour cette zone", 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    hot:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ui.regions[id] = hot
+  end
+  ui.all = button(left, "Toutes les zones", 137, 24, 10, -234)
+  ui.all:SetScript("OnClick", function()
+    if draft then return end
+    filter, offset, pendingImport = nil, 1, false; refresh()
+  end)
+
+  local list = CreateFrame("Frame", nil, right); list:SetAllPoints(right)
+  local editor = CreateFrame("Frame", nil, right); editor:SetAllPoints(right); editor:Hide()
+  ui.editor = editor
+  ui.listTitle = label(list, "", 10, -12, 233, C.TEXT_TITLE)
+  ui.empty = label(list, "", 10, -97, 233, C.TEXT_DIM)
+  ui.add = button(list, "+ Ajouter une note", 235, 27, 10, -34)
+  for i = 1, ROWS do
+    local row = compact(button(list, "", 235, 28, 10, -70 - (i - 1) * 32), 235)
+    ui.rows[i] = row
+  end
+  ui.previous = button(list, "‹", 44, 24, 10, -203)
+  ui.next = button(list, "›", 44, 24, 201, -203)
+  ui.range = label(list, "", 59, -210, 135, C.TEXT_DIM); ui.range:SetJustifyH("CENTER")
+  ui.previous:SetScript("OnClick", function() offset = math.max(1, offset - ROWS); refresh() end)
+  ui.next:SetScript("OnClick", function() offset = offset + ROWS; refresh() end)
+  ui.import = button(list, "Importer depuis FleshWound…", 235, 25, 10, -232)
+  ui.importConfirm = button(list, "Confirmer l’import", 133, 25, 10, -232)
+  ui.importCancel = button(list, "Annuler", 96, 25, 149, -232)
+  ui.feedback = label(root, "", 0, -324, 420, C.TEXT_DIM)
+  ui.feedback:SetHeight(34)
+  local function feedback(text, failure)
+    ui.feedback:SetText(text or "")
+    Theme.BindColor(ui.feedback, "SetTextColor", failure and C.DANGER or C.TEXT_DIM, 1)
+  end
+
+  label(editor, "Zone : cliquer sur la silhouette pour la changer", 10, -9, 235, C.TEXT_DIM)
+  ui.editTitle = label(editor, "", 10, -25, 235, C.TEXT_TITLE)
+  ui.severity = compact(button(editor, "", 235, 25, 10, -43), 235)
+  label(editor, "États (facultatifs)", 10, -74, 235, C.TEXT_DIM)
+  local statusIndex = 0
+  for _, key in ipairs(W.STATUSES) do
+    if key ~= "none" then
+      local token = key
+      local b = compact(button(editor, STATUS[token], 115, 19, 10 + (statusIndex % 2) * 120,
+        -88 - math.floor(statusIndex / 2) * 21), 115)
+      ui.statuses[token] = b
+      b:SetScript("OnClick", function()
+        if not draft then return end
+        draft.statuses[token] = not draft.statuses[token]; pendingDelete = false; refresh()
+      end)
+      statusIndex = statusIndex + 1
+    end
+  end
+  local noteWrap = panel(editor, 10, -173, 235, 47)
+  local noteScroll = CreateFrame("ScrollFrame", nil, noteWrap, "UIPanelScrollFrameTemplate")
+  noteScroll:SetPoint("TOPLEFT", noteWrap, "TOPLEFT", 5, -4)
+  noteScroll:SetPoint("BOTTOMRIGHT", noteWrap, "BOTTOMRIGHT", -23, 4)
+  local note = CreateFrame("EditBox", nil, noteScroll)
+  note:SetMultiLine(true); note:SetAutoFocus(false); note:SetFontObject("GameFontHighlightSmall")
+  note:SetWidth(200)
+  if note.SetMaxBytes then note:SetMaxBytes(W.MAX_TEXT_BYTES or 4096) end
+  Theme.BindColor(note, "SetTextColor", C.TEXT_BRIGHT, 1)
+  noteScroll:SetScrollChild(note); ui.note = note
+  noteScroll:EnableMouse(true)
+  noteScroll:SetScript("OnMouseDown", function(_, mouseButton)
+    if mouseButton == "LeftButton" and draft and not pendingDelete then note:SetFocus() end
+  end)
+  local function syncNoteRect()
+    local y = noteScroll:GetVerticalScroll()
+    note:SetHitRectInsets(0, 0, y, math.max(0, note:GetHeight() - y - noteScroll:GetHeight()))
+  end
+  noteScroll:HookScript("OnVerticalScroll", syncNoteRect)
+  note:HookScript("OnSizeChanged", syncNoteRect)
+  note:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  note:SetScript("OnCursorChanged", function(_, _, y, _, h)
+    local top, view = -y, noteScroll:GetVerticalScroll()
+    local bottom = top + h
+    if top < view then noteScroll:SetVerticalScroll(math.max(0, top))
+    elseif bottom > view + noteScroll:GetHeight() then
+      noteScroll:SetVerticalScroll(math.max(0, bottom - noteScroll:GetHeight()))
+    end
+  end)
+  ui.save = button(editor, "Enregistrer", 93, 25, 10, -232)
+  ui.cancel = button(editor, "Annuler", 65, 25, 106, -232)
+  ui.delete = compact(button(editor, "Effacer…", 71, 25, 174, -232), 71)
+  ui.deleteConfirm = button(editor, "Confirmer la suppression", 155, 25, 10, -232)
+  ui.deleteCancel = button(editor, "Annuler", 74, 25, 171, -232)
+  Theme.StyleButton(ui.save, "primary")
+  Theme.StyleButton(ui.delete, "danger")
+  Theme.StyleButton(ui.deleteConfirm, "danger")
+
+  local function openDraft(row)
+    draft = { id = row and row.id, region = row and row.region or filter or 1,
+      severity = row and row.severity or "unknown", statuses = {} }
+    for _, token in ipairs(row and row.statuses or {}) do draft.statuses[token] = true end
+    pendingDelete, pendingImport = false, false
+    note:SetText(row and row.text or "")
+    note:SetCursorPosition(0); noteScroll:SetVerticalScroll(0); syncNoteRect()
+    feedback("Saisis une description, puis enregistre la note.")
+    refresh()
+  end
+  ui.add:SetScript("OnClick", function() openDraft() end)
+  for _, row in ipairs(ui.rows) do
+    row:SetScript("OnClick", function(self) if self.entry then openDraft(self.entry) end end)
+    row:SetScript("OnEnter", function(self)
+      local entry = self.entry
+      if not entry then return end
+      local severity = SEVERITY[entry.severity] or SEVERITY.unknown
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:ClearLines()
+      GameTooltip:AddLine(REGIONS[entry.region][1] .. " · " .. severity[1], severity[2], severity[3], severity[4])
+      if entry.text ~= "" then GameTooltip:AddLine(quietText(entry.text), 1, 1, 1, true) end
+      local statuses = {}
+      for _, token in ipairs(entry.statuses) do if STATUS[token] then statuses[#statuses + 1] = STATUS[token] end end
+      if #statuses > 0 then GameTooltip:AddLine(table.concat(statuses, ", "), 1, 1, 1, true) end
+      GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+
+  ui.severity:SetScript("OnClick", function(self)
+    if not draft then return end
+    local session = draft
+    local function choose(key)
+      if draft ~= session then return end
+      draft.severity = key; pendingDelete = false; refresh()
+    end
+    if MenuUtil and MenuUtil.CreateContextMenu then
+      MenuUtil.CreateContextMenu(self, function(_, menu)
+        for _, key in ipairs(W.SEVERITIES) do
+          local choice = key
+          menu:CreateButton(SEVERITY[choice][1], function() choose(choice) end)
+        end
+      end)
+    else
+      choose(W.SEVERITIES[(severityRank[draft.severity] or 0) % #W.SEVERITIES + 1])
+    end
+  end)
+  local function closeDraft(text)
+    draft, pendingDelete = nil, false
+    note:ClearFocus(); note:SetText("")
+    feedback(text); refresh()
+  end
+  ui.cancel:SetScript("OnClick", function() closeDraft() end)
+  ui.save:SetScript("OnClick", function()
+    if not draft or pendingDelete then return end
+    local statuses = {}
+    for _, token in ipairs(W.STATUSES) do
+      if token ~= "none" and draft.statuses[token] then statuses[#statuses + 1] = token end
+    end
+    local text = note:GetText()
+    if not text:find("%S") then feedback("Saisis une description avant d’enregistrer.", true); return end
+    if #text > (W.MAX_TEXT_BYTES or 4096) then feedback("La description est trop longue.", true); return end
+    local saved
+    if draft.id then saved = W.Update(draft.id, draft.region, text, draft.severity, statuses)
+    else saved = W.Add(draft.region, text, draft.severity, statuses) end
+    if not saved then feedback("Impossible d’enregistrer cette note.", true); return end
+    filter, offset = draft.region, 1
+    closeDraft("Note enregistrée.")
+  end)
+  ui.delete:SetScript("OnClick", function()
+    if not (draft and draft.id) then return end
+    pendingDelete = true
+    feedback("Cette note sera supprimée si tu confirmes.")
+    refresh()
+  end)
+  ui.deleteCancel:SetScript("OnClick", function()
+    pendingDelete = false; feedback("Suppression annulée."); refresh()
+  end)
+  ui.deleteConfirm:SetScript("OnClick", function()
+    if not (draft and draft.id and pendingDelete) then return end
+    if not W.Remove(draft.id) then feedback("Impossible de supprimer cette note.", true); return end
+    closeDraft("Note supprimée.")
+  end)
+  ui.import:SetScript("OnClick", function()
+    if draft then return end
+    pendingImport = true
+    feedback("Copie une fois le profil FleshWound actif ici, sans modifier l’original.")
+    refresh()
+  end)
+  ui.importCancel:SetScript("OnClick", function()
+    pendingImport = false; feedback(); refresh()
+  end)
+  ui.importConfirm:SetScript("OnClick", function()
+    if draft or not pendingImport then return end
+    pendingImport = false
+    local count, err = W.ImportActiveFleshWound()
+    if count == nil then feedback(IMPORT_ERRORS[err] or "Import FleshWound indisponible.", true)
+    elseif count == 0 then feedback("Aucune nouvelle note à importer.")
+    else
+      filter, offset = nil, 1
+      feedback(count == 1 and "1 note importée." or (count .. " notes importées."))
+    end
+    refresh()
+  end)
+
+  refresh = function()
+    local all, visible, counts, maxSeverity = W.List() or {}, {}, {}, {}
+    for _, entry in ipairs(all) do
+      local region, rank = entry.region, severityRank[entry.severity] or 0
+      counts[region] = (counts[region] or 0) + 1
+      maxSeverity[region] = math.max(maxSeverity[region] or 0, rank)
+      if not filter or filter == region then visible[#visible + 1] = entry end
+    end
+    local selected = draft and draft.region or filter
+    for id, hot in ipairs(ui.regions) do
+      local severity, count = SEVERITY[W.SEVERITIES[maxSeverity[id]]], counts[id]
+      if id == selected then
+        Theme.BindColor(hot.tint, "SetColorTexture", C.GOLD_BRIGHT, .52)
+      elseif severity and maxSeverity[id] > 1 then
+        Theme.BindColor(hot.tint, "SetColorTexture", {severity[2], severity[3], severity[4]}, .55)
+      else
+        Theme.BindColor(hot.tint, "SetColorTexture", C.BROWN_DARK, .55)
+      end
+      hot.summary = count and (count .. (count == 1 and " note · " or " notes · ") .. (severity and severity[1] or "")) or nil
+    end
+    if draft then
+      list:Hide(); editor:Show()
+      ui.editTitle:SetText(REGIONS[draft.region][1] .. (draft.id and " · Modifier la note" or " · Nouvelle note"))
+      ui.severity:SetText("Gravité : " .. (SEVERITY[draft.severity] or SEVERITY.unknown)[1] .. " ▾")
+      for token, status in pairs(ui.statuses) do
+        local active = draft.statuses[token]
+        status:SetText((active and "✓ " or "") .. STATUS[token])
+        Theme.SetButtonSelected(status, active and {r = .46, g = .70, b = .87} or false)
+      end
+      ui.save:SetShown(not pendingDelete); ui.cancel:SetShown(not pendingDelete)
+      ui.delete:SetShown(not pendingDelete and draft.id ~= nil)
+      ui.deleteConfirm:SetShown(pendingDelete); ui.deleteCancel:SetShown(pendingDelete)
+    else
+      editor:Hide(); list:Show()
+      ui.listTitle:SetText(filter and REGIONS[filter][1] or "Toutes les zones")
+      local last = math.max(1, math.floor(math.max(0, #visible - 1) / ROWS) * ROWS + 1)
+      offset = math.min(offset, last)
+      for i, row in ipairs(ui.rows) do
+        local entry = visible[offset + i - 1]
+        row.entry = entry
+        if entry then
+          local styling = SEVERITY[entry.severity] or SEVERITY.unknown
+          row:SetText((filter and styling[1] or (REGIONS[entry.region][1] .. " · " .. styling[1]))
+            .. (entry.text ~= "" and (" · " .. quietText(entry.text)) or ""))
+          row:Show()
+        else row:Hide() end
+      end
+      ui.empty:SetText(#visible == 0 and "Aucune note dans cette sélection." or "")
+      ui.range:SetText(#visible > 0 and (offset .. "–" .. math.min(offset + ROWS - 1, #visible) .. " / " .. #visible) or "")
+      ctx.setButtonEnabled(ui.previous, offset > 1)
+      ctx.setButtonEnabled(ui.next, offset < last)
+      ui.import:SetShown(not pendingImport)
+      ui.importConfirm:SetShown(pendingImport); ui.importCancel:SetShown(pendingImport)
+    end
+    ctx.setButtonEnabled(ui.all, not draft and filter ~= nil)
+  end
+  page:HookScript("OnShow", function()
+    sizeChild(); refresh()
+  end)
+  page:HookScript("OnHide", function()
+    note:ClearFocus()
+    if pendingDelete or pendingImport then
+      pendingDelete, pendingImport = false, false
+      feedback(draft and "Saisis une description, puis enregistre la note." or nil)
+    end
+  end)
+  refresh()
+  return refresh
+end

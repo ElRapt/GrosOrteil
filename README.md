@@ -101,3 +101,19 @@ relancer sa durée. Désactivez-le pour changer ses statistiques ou sa durée.
 activation et passage de tour sont compatibles avec **Annuler / Rétablir**.
 Seules les statistiques résultantes sont synchronisées avec le groupe, pas
 les définitions personnalisées.
+
+## Blessures RP (intégration de FleshWound)
+
+Dans `/go` → **Personnage** → **Blessures**, sélectionnez une zone de la
+silhouette pour tenir le carnet du personnage : description, gravité et états.
+Le carnet reste local à ce personnage. Il ne modifie ni les PV, ni les
+blessures de combat, ni les affixes, et n'est pas envoyé aux autres joueurs.
+
+Pour récupérer les notes existantes, démarrez avec l'ancien addon FleshWound
+chargé sur le même personnage, ouvrez **Blessures** puis cliquez sur
+l'import FleshWound. Cela copie les notes du profil FleshWound attribué à ce
+personnage, sans modifier l'addon ni ses profils. Une fois la copie contrôlée,
+FleshWound peut être désactivé si vous n'utilisez plus son partage de profils.
+
+La silhouette vient de [FleshWound](https://github.com/ElRapt/FleshWound),
+sous licence Apache 2.0 ; voir les crédits dans `Textures/`.

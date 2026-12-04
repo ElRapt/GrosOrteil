@@ -84,10 +84,10 @@ T.describe("Complete UI integration", function()
   end)
   T.it("loads the actual TOC and initializes all pages exactly once", function()
     T.assertNotNil(ns.Guard); T.assertNotNil(Core.PercentageHeal); T.assertNotNil(Core.PetPercentageHeal)
-    T.assertEq(#UI.pages,12)
+    T.assertEq(#UI.pages,13)
     local count=0
     for _,tab in ipairs(UI.tabs) do if tab:IsShown() then count=count+1 end end
-    T.assertEq(count,6)
+    T.assertEq(count,7)
     local created=#frames.frames
     ns.UI_Init()
     T.assertEq(#frames.frames,created)
@@ -96,7 +96,7 @@ T.describe("Complete UI integration", function()
   T.it("renders every class and switches all visible player and pet pages", function()
     for _,b in ipairs(UI.classButtons) do
       b:RunScript("OnClick")
-      for _,tab in ipairs({1,3,5,6,7,8}) do
+      for _,tab in ipairs({1,3,5,6,7,8,UI.TAB_IDS.PLAYER_WOUNDS}) do
         UI.setTab(tab); T.assertTrue(UI.pages[tab]:IsShown())
         for i,p in ipairs(UI.pages) do if i~=tab then T.assertFalse(p:IsShown()) end end
       end
@@ -104,7 +104,7 @@ T.describe("Complete UI integration", function()
     end
     Core.SetPetEnabled(true)
     UI.setSidebarSection(2)
-    for _,tab in ipairs({9,10,11,12}) do UI.setTab(tab); T.assertTrue(UI.pages[tab]:IsShown()) end
+    for _,tab in ipairs({UI.TAB_IDS.PET_MAIN, UI.TAB_IDS.PET_HISTORY, UI.TAB_IDS.PET_AFFIXES, UI.TAB_IDS.MOUNTS}) do UI.setTab(tab); T.assertTrue(UI.pages[tab]:IsShown()) end
     UI.setSidebarSection(1); UI.setTab(1)
     noErrors()
   end)
@@ -197,7 +197,7 @@ T.describe("Complete UI integration", function()
     value:SetText("+15"); button("Pourcentage"):RunScript("OnClick")
     T.assertEq(Core.state.hp,70)
     Core.SetPetEnabled(true); Core.SetPetHP(60,200)
-    UI.setSidebarSection(2); UI.setTab(9)
+    UI.setSidebarSection(2); UI.setTab(UI.TAB_IDS.PET_MAIN)
     local petButton=button("Pourcentage")
     local petValue=assert(find(function(f)
       return f._kind=="EditBox" and f:IsVisible() and f._parent and f._parent._parent
@@ -330,7 +330,7 @@ T.describe("Complete UI integration", function()
   T.it("fits the navigation and fixed control rows at minimum window size", function()
     UI.frame:SetSize(760,460); frames.layout()
     T.assertTrue(UI.content:GetWidth()>=500)
-    T.assertTrue(UI.tabs[8]:GetBottom()>UI.resetBtn:GetTop())
+    T.assertTrue(UI.tabs[UI.TAB_IDS.PLAYER_WOUNDS]:GetBottom()>UI.resetBtn:GetTop())
     T.assertTrue(UI.inputs.hpCur:GetLeft()>=UI.content:GetLeft())
     T.assertTrue(UI.inputs.hpMax:GetRight()<=UI.content:GetRight())
     T.assertTrue(UI.distanceButton:GetRight()<UI.iconRegenRes:GetLeft())
@@ -422,6 +422,7 @@ require("test_ui_lifecycle")(T,ns,frames)
 require("test_themes")(T,ns,frames)
 require("test_mounts_ui")(ns, frames, mocks, T)
 require("test_custom_affixes_ui")(ns, frames, mocks, T)
+require("test_wounds_ui")(ns, frames, mocks, T)
 
 local ok=T.run({verbose=true})
 os.exit(ok and 0 or 1)

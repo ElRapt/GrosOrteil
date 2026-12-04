@@ -1,0 +1,4 @@
+Body silhouette from FleshWound by ElRapt, licensed under Apache License 2.0.
+Source: https://github.com/ElRapt/FleshWound/blob/1c8e11c0a45a369f5da7f593dc459a4da55a9511/Textures/body_image.tga
+The texture was losslessly re-encoded as RLE TGA under a new filename; its pixels are unchanged.
+See FleshWound-LICENSE.txt.
