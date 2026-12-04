@@ -444,7 +444,7 @@ end
 -- An independent read-only window; does not open the editor or broadcast notes.
 local Popup = {}
 ns.WoundsPopup = Popup
-local view
+local view, targetContext
 local POPUP_ROWS = 5
 local function plain(text)
   -- Treat pipes as text, not WoW color/texture/link markup.
@@ -456,12 +456,12 @@ local function buildPopup(ctx)
   local mkButton = ctx.mkButton
   local win = CreateFrame("Frame", "GrosOrteilFleshWoundPopup", UIParent, "BackdropTemplate")
   win:SetSize(429, 332)
-  win:SetPoint("TOPLEFT", ns.UI.frame, "TOPRIGHT", 8, 0)
   win:SetClampedToScreen(true); win:SetFrameStrata("DIALOG")
   win:EnableMouse(true); win:Hide()
   win:SetBackdrop({ bgFile = ctx.TEX.FLAT, edgeFile = ctx.TEX.FLAT, edgeSize = 1 })
   Theme.ApplyNoteSkin(win, .98)
   local ui = { frame = win, regions = {}, rows = {} }
+  win:SetScript("OnHide", function() ui.source = nil end)
   local filter, offset, selected = nil, 1, nil
 
   local function label(parent, text, x, y, width, color)
@@ -571,7 +571,8 @@ local function buildPopup(ctx)
       if entry.id == selected then active = entry end
     end
     local player = UnitName and UnitName("player")
-    ui.owner:SetText(type(player) == "string" and (plain(player) .. " - Lecture seule") or "Mon profil - Lecture seule")
+    local name = not ctx.Shared.IsSecret(player) and type(player) == "string" and plain(player) or "Mon profil"
+    ui.owner:SetText(name .. (ui.source == "target" and " - Aperçu au ciblage" or " - Lecture seule"))
     for id, hot in ipairs(ui.regions) do
       local severity, count = SEVERITY[W.SEVERITIES[ranks[id]]], counts[id]
       local color = id == filter and C.GOLD_BRIGHT
@@ -624,7 +625,15 @@ local function buildPopup(ctx)
     ctx.setButtonEnabled(ui.next, offset < last)
   end
 
-  function ui.open()
+  function ui.open(source)
+    ui.source = source
+    win:ClearAllPoints()
+    if source == "target" then
+      -- To the left of the existing combat profile when both windows are visible.
+      win:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -410, 220)
+    else
+      win:SetPoint("TOPLEFT", ns.UI.frame, "TOPRIGHT", 8, 0)
+    end
     filter, offset, selected = nil, 1, nil
     ui.refresh(); win:Show()
   end
@@ -634,7 +643,25 @@ end
 
 function Popup.Toggle(ctx)
   view = view or buildPopup(ctx)
-  if view.frame:IsShown() then view.frame:Hide() else view.open() end
+  if view.frame:IsShown() then view.frame:Hide() else view.open("manual") end
+end
+
+function Popup.BindTargetPreview(ctx)
+  targetContext = ctx
+end
+
+-- Same trigger as a remote combat profile, but only the local journal is read.
+-- Never treat another player with a matching name as a local target.
+function Popup.OnTargetChanged(enabled)
+  local ctx = targetContext
+  if not ctx then return end
+  local isSelf = enabled and UnitIsUnit and UnitIsUnit("target", "player")
+  if ctx.Shared.IsSecret(isSelf) or isSelf ~= true then
+    if view and view.frame:IsShown() and view.source == "target" then view.frame:Hide() end
+    return
+  end
+  view = view or buildPopup(ctx)
+  if not view.frame:IsShown() then view.open("target") end
 end
 
 function Popup.Refresh()

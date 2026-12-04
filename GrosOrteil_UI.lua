@@ -1591,12 +1591,14 @@ function ns.UI_Init()
     end
   end
   UI.refreshPopupToggleBtn = refreshPopupToggleBtn
+  UI.popupToggleButton = popupToggleBtn
 
   popupToggleBtn:SetScript("OnClick", function()
     local sdb = ns.GetDB and ns.GetDB() or {}
     sdb.settings = sdb.settings or {}
     sdb.settings.popupOnTarget = not (sdb.settings.popupOnTarget ~= false)
     refreshPopupToggleBtn()
+    ns.WoundsPopup.OnTargetChanged(sdb.settings.popupOnTarget ~= false)
   end)
 
   popupToggleBtn:SetScript("OnEnter", function(self)
@@ -1629,6 +1631,7 @@ function ns.UI_Init()
     GameTooltip:ClearLines()
     GameTooltip:SetText("FleshWound")
     GameTooltip:AddLine("Ouvrir ou fermer mon profil de blessures en lecture seule.", 1, 1, 1, true)
+    GameTooltip:AddLine("Pour tester au ciblage, active l'œil puis cible ton personnage.", 1, 1, 1, true)
     GameTooltip:Show()
   end)
   woundsPopupBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1743,6 +1746,7 @@ function ns.UI_Init()
 
   tabCtx.page = pageWounds
   ns.UI_BuildWoundsTab(tabCtx)
+  ns.WoundsPopup.BindTargetPreview(tabCtx)
   woundsPopupBtn:SetScript("OnClick", function() ns.WoundsPopup.Toggle(tabCtx) end)
 
   -- Familier — Fiche

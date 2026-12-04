@@ -1239,6 +1239,7 @@ function Popup:OnTargetChanged()
   pendingTargetIsPet = false
 
   local settings = getSettings()
+  if ns.WoundsPopup then ns.WoundsPopup.OnTargetChanged(settings.popupOnTarget ~= false) end
   if settings.popupOnTarget == false then
     return
   end

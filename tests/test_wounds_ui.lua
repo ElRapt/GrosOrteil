@@ -113,5 +113,48 @@ return function(ns, frames, mocks, T)
       click(popup.close)
       T.assertFalse(popup.frame:IsShown())
     end)
+    T.it("previews the local FleshWound profile on self-target, using the existing eye toggle", function()
+      reset()
+      local player = {name = "Lena", realm = "TestRealm", isPlayer = true, guid = "Player-1-00000001"}
+      local other = {name = "Lena", realm = "OtherRealm", isPlayer = true, guid = "Player-2-00000001"}
+      local priorUnits, priorSetting = mocks.units, ns.GetDB().settings.popupOnTarget
+      local oldRequest = ns.Comm.RequestState
+      ns.Comm.RequestState = function() end -- Normal stats requests are outside this test.
+      local ok, err = pcall(function()
+        ns.GetDB().settings.popupOnTarget = true
+        W.Add(1, "Note privée", "Ne pas transmettre", "severe", {"bandaged"})
+        ns.UI_Show(false)
+        mocks.units = {player = player, target = player}
+        frames.fire("PLAYER_TARGET_CHANGED")
+        local popup = ns.WoundsPopup.ui
+        T.assertTrue(popup.frame:IsShown())
+        T.assertEq(popup.source, "target")
+        T.assertFalse(UI.frame:IsShown())
+        T.assertEq(popup.rows[1].entry.title, "Note privée")
+        click(popup.rows[1])
+        T.assertEq(popup.detailText:GetText(), "Ne pas transmettre")
+
+        click(UI.popupToggleButton)
+        T.assertFalse(popup.frame:IsShown())
+        frames.fire("PLAYER_TARGET_CHANGED")
+        T.assertFalse(popup.frame:IsShown())
+        click(UI.popupToggleButton)
+        T.assertTrue(popup.frame:IsShown())
+        mocks.units.target = other
+        frames.fire("PLAYER_TARGET_CHANGED")
+        T.assertFalse(popup.frame:IsShown()) -- Same name is not the same unit.
+
+        click(UI.woundsPopupButton)
+        T.assertEq(popup.source, "manual")
+        mocks.units.target = nil
+        frames.fire("PLAYER_TARGET_CHANGED")
+        T.assertTrue(popup.frame:IsShown())
+        click(popup.close)
+      end)
+      ns.Comm.RequestState = oldRequest
+      mocks.units, ns.GetDB().settings.popupOnTarget = priorUnits, priorSetting
+      ns.UI_Show(true)
+      if not ok then error(err, 0) end
+    end)
   end)
 end

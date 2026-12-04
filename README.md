@@ -123,6 +123,10 @@ Le bouton à l'icône de bandage, à côté de l'œil, ouvre une fenêtre
 FleshWound distincte en lecture seule. La silhouette permet de filtrer par
 zone ; les couleurs et les icônes identifient les blessures. Cliquez sur une
 note pour lire sa description complète et survolez un état pour voir son nom.
+Pour tester l'ouverture au ciblage, activez l'œil et sélectionnez votre propre
+personnage. Le popup lit le carnet local, même si `/go` est fermé. Changer de
+cible referme l'aperçu automatique ; le bouton bandage reste utilisable
+indépendamment. Aucune note n'est envoyée.
 
 La silhouette vient de [FleshWound](https://github.com/ElRapt/FleshWound),
 sous licence Apache 2.0 ; voir les crédits dans `Textures/`.
