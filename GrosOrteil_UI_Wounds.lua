@@ -454,14 +454,49 @@ end
 local function buildPopup(ctx)
   local Theme, C, W = ns.Theme, ctx.C, ns.Wounds
   local mkButton = ctx.mkButton
+  local width, height, margin = 432, 336, 16
+  local leftWidth, gap = 130, 12
+  local rightX = margin + leftWidth + gap
+  local rightWidth = width - rightX - margin
+  local footerY = -297
+
   local win = CreateFrame("Frame", "GrosOrteilFleshWoundPopup", UIParent, "BackdropTemplate")
-  win:SetSize(429, 332)
+  win:SetSize(width, height)
   win:SetClampedToScreen(true); win:SetFrameStrata("DIALOG")
-  win:EnableMouse(true); win:Hide()
-  win:SetBackdrop({ bgFile = ctx.TEX.FLAT, edgeFile = ctx.TEX.FLAT, edgeSize = 1 })
-  Theme.ApplyNoteSkin(win, .98)
+  win:SetMovable(true); win:EnableMouse(true); win:Hide()
+  Theme.ApplyBoardSkin(win)
+  Theme.ApplyBoardRails(win)
   local ui = { frame = win, regions = {}, rows = {} }
+  ui.fadeIn = Theme.MakeFadeIn(win, .18)
+  ui.fadeOut = Theme.MakeFadeOut(win, .15)
   local filter, offset, selected = nil, 1, nil
+
+  local function settings()
+    local db = ns.GetDB()
+    db.settings = db.settings or {}
+    return db.settings
+  end
+  local anchors = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true,
+    RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
+  local function finite(v) return type(v) == "number" and v > -math.huge and v < math.huge end
+  local function savePosition()
+    local point, parent, relativePoint, x, y = win:GetPoint(1)
+    if parent == UIParent and anchors[point] and anchors[relativePoint] and finite(x) and finite(y) then
+      settings().woundsPopupPosition = { point = point, relativePoint = relativePoint, x = x, y = y }
+    end
+  end
+  local moving = false
+  local function stopMoving()
+    if not moving then return end
+    moving = false
+    win:StopMovingOrSizing()
+    savePosition()
+  end
+  win:HookScript("OnHide", stopMoving)
+
+  function ui.dismiss()
+    if win:IsShown() and not ui.fadeOut:IsPlaying() then ui.fadeOut:Play() end
+  end
 
   local function label(parent, text, x, y, width, color)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -470,13 +505,43 @@ local function buildPopup(ctx)
     Theme.BindColor(fs, "SetTextColor", color or C.TEXT_LABEL, 1)
     return fs
   end
-  Theme.SectionHeader(win, "FleshWound", -10, 429)
-  ui.owner = label(win, "Mon profil - Lecture seule", 16, -39, 288, C.TEXT_DIM)
-  ui.close = mkButton(win, "Fermer", 66, 22, 349, -10, function() win:Hide() end)
+  local header = Theme.MakePlaque(win, 36)
+  header:ClearAllPoints()
+  header:SetPoint("TOPLEFT", win, "TOPLEFT", margin, -12)
+  header:SetPoint("TOPRIGHT", win, "TOPRIGHT", -margin, -12)
+  header:EnableMouse(true); header:RegisterForDrag("LeftButton")
+  header:SetScript("OnDragStart", function()
+    if ui.fadeOut:IsPlaying() then return end
+    moving = true; win:StartMoving()
+  end)
+  header:SetScript("OnDragStop", stopMoving)
+  ui.header = header
+
+  local brand = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  brand:SetPoint("LEFT", header, "LEFT", 9, 0)
+  brand:SetText("FleshWound"); Theme.BindColor(brand, "SetTextColor", C.TEXT_TITLE, 1)
+  ui.close = mkButton(header, "Fermer", 66, 22, 0, 0, ui.dismiss)
+  ui.close:ClearAllPoints()
+  ui.close:SetPoint("RIGHT", header, "RIGHT", -4, 0)
+  ui.owner = label(win, "Mon profil - Lecture seule", margin + 5, -57, width - 2 * margin - 10, C.TEXT_DIM)
+
+  if ctx.Shared.AttachScaleGrip then
+    ui.grip = ctx.Shared.AttachScaleGrip(win, {
+      load = function() return settings().woundsPopupScale end,
+      save = function(scale)
+        local cfg = settings()
+        cfg.woundsPopupScale = scale
+        if cfg.woundsPopupPosition then savePosition() end
+      end,
+      canResize = function() return not ui.fadeOut:IsPlaying() and not moving end,
+    })
+  end
+
   local body = win:CreateTexture(nil, "ARTWORK")
-  local scale = .42
+  local scale = .40
   body:SetSize(300 * scale, 500 * scale); body:SetTexture(TGA)
-  body:SetPoint("TOPLEFT", win, "TOPLEFT", 17, -70)
+  body:SetPoint("TOPLEFT", win, "TOPLEFT", margin + (leftWidth - 300 * scale) / 2, -83)
+  ui.body = body
   local severityRank = {}
   for i, key in ipairs(W.SEVERITIES) do severityRank[key] = i end
 
@@ -501,16 +566,16 @@ local function buildPopup(ctx)
     hot:SetScript("OnLeave", function() GameTooltip:Hide() end)
     ui.regions[id] = hot
   end
-  ui.all = mkButton(win, "Toutes les zones", 130, 23, 16, -288, function()
+  ui.all = mkButton(win, "Toutes les zones", leftWidth, 23, margin, footerY, function()
     filter, offset, selected = nil, 1, nil
     ui.refresh()
   end)
 
-  ui.title = label(win, "", 156, -70, 257, C.TEXT_TITLE)
+  ui.title = label(win, "", rightX, -83, rightWidth, C.TEXT_TITLE)
   local list = CreateFrame("Frame", nil, win); list:SetAllPoints(win)
-  ui.empty = label(list, "", 156, -107, 257, C.TEXT_DIM)
+  ui.empty = label(list, "", rightX, -110, rightWidth, C.TEXT_DIM)
   for i = 1, POPUP_ROWS do
-    local row = mkButton(list, "", 257, 29, 156, -92 - (i - 1) * 34)
+    local row = mkButton(list, "", rightWidth, 29, rightX, -104 - (i - 1) * 34)
     row:SetScript("OnClick", function(self)
       if not self.entry then return end
       selected = self.entry.id
@@ -521,25 +586,25 @@ local function buildPopup(ctx)
       if self.entry then statusTooltip(self, plain(self.entry.title)) end
     end)
     row:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    visualRow(row, 257)
+    visualRow(row, rightWidth)
     ui.rows[i] = row
   end
-  ui.previous = mkButton(list, "<", 44, 23, 156, -267, function()
+  ui.previous = mkButton(list, "<", 44, 23, rightX, footerY, function()
     offset = math.max(1, offset - POPUP_ROWS); ui.refresh()
   end)
-  ui.next = mkButton(list, ">", 44, 23, 369, -267, function()
+  ui.next = mkButton(list, ">", 44, 23, rightX + rightWidth - 44, footerY, function()
     offset = offset + POPUP_ROWS; ui.refresh()
   end)
-  ui.range = label(list, "", 205, -272, 159, C.TEXT_DIM); ui.range:SetJustifyH("CENTER")
+  ui.range = label(list, "", rightX + 49, footerY - 5, rightWidth - 98, C.TEXT_DIM); ui.range:SetJustifyH("CENTER")
 
   local detail = CreateFrame("Frame", nil, win); detail:SetAllPoints(win); detail:Hide()
-  ui.detailTitle = label(detail, "", 156, -93, 257, C.TEXT_BRIGHT)
+  ui.detailTitle = label(detail, "", rightX, -105, rightWidth, C.TEXT_BRIGHT)
   ui.detailTitle:SetMaxLines(1)
   ui.detailStatuses = {}
   for i = 1, 7 do
     local badge = CreateFrame("Frame", nil, detail)
     badge:SetSize(23, 23)
-    badge:SetPoint("TOPLEFT", detail, "TOPLEFT", 156 + (i - 1) * 29, -113)
+    badge:SetPoint("TOPLEFT", detail, "TOPLEFT", rightX + (i - 1) * 29, -125)
     badge:EnableMouse(true)
     badge.icon = badge:CreateTexture(nil, "ARTWORK")
     badge.icon:SetAllPoints(badge); badge.icon:SetTexCoord(.07, .93, .07, .93)
@@ -550,13 +615,13 @@ local function buildPopup(ctx)
     ui.detailStatuses[i] = badge
   end
   local scroll = CreateFrame("ScrollFrame", nil, detail, "UIPanelScrollFrameTemplate")
-  scroll:SetSize(233, 134)
+  scroll:SetSize(rightWidth - 25, 129)
   local child = CreateFrame("Frame", nil, scroll)
-  child:SetSize(233, 134); scroll:SetScrollChild(child)
+  child:SetSize(rightWidth - 25, 129); scroll:SetScrollChild(child)
   ui.detailScroll = scroll
-  ui.detailText = label(child, "", 0, 0, 228, C.TEXT_BRIGHT)
+  ui.detailText = label(child, "", 0, 0, rightWidth - 30, C.TEXT_BRIGHT)
   ui.detailText:SetWordWrap(true)
-  ui.back = mkButton(detail, "Retour aux notes", 143, 23, 156, -288, function()
+  ui.back = mkButton(detail, "Retour aux notes", 143, 23, rightX, footerY, function()
     selected = nil; ui.refresh()
   end)
 
@@ -595,11 +660,11 @@ local function buildPopup(ctx)
         badge:SetShown(badge.token ~= nil)
       end
       scroll:ClearAllPoints()
-      scroll:SetPoint("TOPLEFT", detail, "TOPLEFT", 156, #statuses > 0 and -143 or -115)
+      scroll:SetPoint("TOPLEFT", detail, "TOPLEFT", rightX, #statuses > 0 and -154 or -127)
       ui.detailTitle:SetText(plain(active.title))
       ui.detailText:SetText(active.description == "" and "Aucune description supplémentaire." or plain(active.description))
       local textHeight = ui.detailText.GetStringHeight and ui.detailText:GetStringHeight() or 0
-      child:SetHeight(math.max(134, textHeight + 4))
+      child:SetHeight(math.max(129, textHeight + 4))
       return
     end
     selected = nil
@@ -614,7 +679,7 @@ local function buildPopup(ctx)
       if entry then
         local region = filter and "" or (REGIONS[entry.region][1] .. " - ")
         row:SetText(region .. plain(entry.title))
-        paintVisualRow(row, entry, 257)
+        paintVisualRow(row, entry, rightWidth)
       end
       row:SetShown(entry ~= nil)
     end
@@ -626,9 +691,17 @@ local function buildPopup(ctx)
 
   function ui.open(anchor)
     win:ClearAllPoints()
-    win:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", -10, 0)
+    local position = settings().woundsPopupPosition
+    if type(position) == "table" and anchors[position.point] and anchors[position.relativePoint]
+      and finite(position.x) and finite(position.y) then
+      win:SetPoint(position.point, UIParent, position.relativePoint, position.x, position.y)
+    else
+      win:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", -10, 0)
+    end
     filter, offset, selected = nil, 1, nil
-    ui.refresh(); win:Show()
+    ui.refresh()
+    win:Show()
+    ui.fadeIn:Play()
   end
   Popup.ui = ui
   return ui
@@ -641,11 +714,11 @@ end
 function Popup.ToggleForTarget(anchor)
   if not targetContext or not anchor:IsShown() then return end
   view = view or buildPopup(targetContext)
-  if view.frame:IsShown() then view.frame:Hide() else view.open(anchor) end
+  if view.frame:IsShown() and not view.fadeOut:IsPlaying() then view.dismiss() else view.open(anchor) end
 end
 
 function Popup.Close()
-  if view then view.frame:Hide() end
+  if view then view.dismiss() end
 end
 
 function Popup.Refresh()

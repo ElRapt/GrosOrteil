@@ -124,7 +124,9 @@ l'œil, ciblez votre personnage, puis cliquez sur le **bandage dans le popup
 GrosOrteil**. Les blessures ne s'ouvrent jamais automatiquement. Cette fenêtre
 en lecture seule reprend les couleurs et les icônes ; sa silhouette permet de
 filtrer par zone. Elle se ferme avec le popup GrosOrteil ou au changement de
-cible. Aucune note n'est envoyée.
+cible. Faites glisser son bandeau pour la déplacer et la poignée en bas à droite
+pour ajuster sa taille (clic droit : taille d’origine). La position et l’échelle
+sont mémorisées. Aucune note n'est envoyée.
 
 La silhouette vient de [FleshWound](https://github.com/ElRapt/FleshWound),
 sous licence Apache 2.0 ; voir les crédits dans `Textures/`.
