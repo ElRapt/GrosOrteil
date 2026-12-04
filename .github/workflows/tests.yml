@@ -32,3 +32,5 @@ jobs:
           lua${{ matrix.lua }} tests/run_ui.lua
           lua${{ matrix.lua }} tests/run_ui.lua legacy
           lua${{ matrix.lua }} tests/run_ui.lua invalid
+      - name: Local wounds and legacy import
+        run: lua${{ matrix.lua }} tests/test_wounds.lua

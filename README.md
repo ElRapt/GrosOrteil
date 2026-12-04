@@ -9,6 +9,7 @@ GrosOrteil s’adresse aux rôlistes qui jouent des combats narratifs, en petit 
 - **Gérer votre fiche** : PV, ressources de classe, armures et esquive. Appliquez dégâts, soins et effets, puis retrouvez le résultat dans le journal. Vous pouvez annuler ou rétablir vos actions.
 - **Suivre le groupe** : consultez les fiches des participants équipés de GrosOrteil et le compteur de dégâts et de soins. Le panneau permet aussi de proposer un soin à un autre personnage.
 - **Préparer vos scènes** : configurez vos affixes et votre grimoire, gérez un familier et choisissez quelles montures ont une fiche RP. Une monture utilisée uniquement pour se déplacer ne crée pas de fiche.
+- **Noter vos blessures RP** : le carnet FleshWound intégré associe des notes privées et illustrées aux zones du corps.
 - **Se repérer et échanger** : estimez une distance lorsque WoW fournit les données nécessaires et, si vous le souhaitez, activez les indicateurs de saisie. **Total RP 3** est facultatif : GrosOrteil peut compléter ses infobulles sans en avoir besoin pour fonctionner.
 
 ## Installer et démarrer

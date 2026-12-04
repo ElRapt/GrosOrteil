@@ -24,6 +24,7 @@ GrosOrteil_Theme.lua
 GrosOrteil_Distance.lua
 GrosOrteil_UI_Distance.lua
 GrosOrteil_History.lua
+GrosOrteil_Wounds.lua
 GrosOrteil_Affixes.lua
 GrosOrteil_Core.lua
 GrosOrteil_Mounts.lua
@@ -32,6 +33,7 @@ GrosOrteil_GrimoireIcons.lua
 GrosOrteil_UI_Affixes.lua
 GrosOrteil_UI_Tabs.lua
 GrosOrteil_UI_Mounts.lua
+GrosOrteil_UI_Wounds.lua
 GrosOrteil_UI_Grimoire.lua
 GrosOrteil_UI.lua
 GrosOrteil_Comm.lua

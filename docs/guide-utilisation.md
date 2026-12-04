@@ -111,6 +111,28 @@ activation et passage de tour sont compatibles avec **Annuler / Rétablir**.
 Seules les statistiques résultantes sont synchronisées avec le groupe, pas
 les définitions personnalisées.
 
+## Blessures RP (intégration de FleshWound)
+
+Dans `/go` → **Personnage** → **Blessures**, sélectionnez une zone sur la
+silhouette. La palette colorée règle la gravité et les
+icônes de bandage, fracture, saignement, etc. activent les états à afficher.
+Chaque note a un **titre** et une **description supplémentaire** facultative.
+Les anciennes notes gardent leur texte intégral et dérivent un titre de la première ligne.
+Le carnet reste local à ce personnage. Il ne modifie ni les PV, ni les
+blessures de combat, ni les affixes, et n'est pas envoyé aux autres joueurs.
+
+L'œil contrôle l'ouverture du popup GrosOrteil. Pour consulter vos blessures, activez
+l'œil, ciblez votre personnage, puis cliquez sur le **bandage dans le popup
+GrosOrteil**. Les blessures ne s'ouvrent jamais automatiquement. Cette fenêtre
+en lecture seule reprend les couleurs et les icônes ; sa silhouette permet de
+filtrer par zone. Elle se ferme avec le popup GrosOrteil ou au changement de
+cible. Faites glisser son bandeau pour la déplacer et la poignée en bas à droite
+pour ajuster sa taille (clic droit : taille d’origine). La position et l’échelle
+sont mémorisées. Aucune note n'est envoyée.
+
+La silhouette vient de [FleshWound](https://github.com/ElRapt/FleshWound),
+sous licence Apache 2.0 ; voir les crédits dans `Textures/`.
+
 ## Bouclier de mana (mage)
 
 Tant qu'il est actif, l'armure configurée du bouclier de mana (25 par défaut)

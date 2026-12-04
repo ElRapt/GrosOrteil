@@ -69,7 +69,7 @@ return function(T, ns, frames)
     end)
     T.it("edits pet ranges independently and retains values when collapsed", function()
       reset(); Core.SetPetEnabled(true); Core.SetPetAttaque(10,30)
-      UI.setSidebarSection(2); UI.setTab(9)
+      UI.setSidebarSection(2); UI.setTab(UI.TAB_IDS.PET_MAIN)
       if UI.petRangedPanel:IsShown() then UI.petRangedToggle:RunScript("OnClick") end
       UI.petRangedToggle:RunScript("OnClick"); frames.layout()
       local edit=UI.petRangedPanel.inputs.longue
@@ -193,7 +193,7 @@ return function(T, ns, frames)
       frames.finishAnimations(); Core.PercentageHeal(15); T.assertEq(#floating(),0)
       Core.SetPetEnabled(true); Core.SetPetHP(40,100)
       Core.PetPercentageHeal(15); T.assertEq(#floating(),0) -- player sheet is showing
-      UI.setSidebarSection(2); UI.setTab(9); Core.PetPercentageHeal(-15)
+      UI.setSidebarSection(2); UI.setTab(UI.TAB_IDS.PET_MAIN); Core.PetPercentageHeal(-15)
       effects=floating(); T.assertEq(#effects,1); T.assertEq(effects[1].region:GetText(),"-15")
       UI.frame:Hide(); T.assertFalse(effects[1]:IsPlaying()); T.assertFalse(effects[1].region:IsShown())
       ns.UI_Show(true); T.assertEq(#floating(),0)

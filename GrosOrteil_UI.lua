@@ -1107,10 +1107,11 @@ function ns.UI_Init()
     PLAYER_CLASSES = 6,
     PLAYER_GRIMOIRE = 7,
     PLAYER_HISTORY = 8,
-    PET_MAIN = 9,
-    PET_HISTORY = 10,
-    PET_AFFIXES = 11,
-    MOUNTS = 12,
+    PLAYER_WOUNDS = 9,
+    PET_MAIN = 10,
+    PET_HISTORY = 11,
+    PET_AFFIXES = 12,
+    MOUNTS = 13,
   }
   local FIRST_PET_TAB = TAB_IDS.PET_MAIN
   local LAST_PLAYER_TAB = FIRST_PET_TAB - 1
@@ -1286,15 +1287,17 @@ function ns.UI_Init()
     "Classes",          -- 6 (was 3)
     "Grimoire",         -- 7
     "Historique",       -- 8
-    "Familier",         -- 9  familiar section (merged)
-    "Historique",       -- 10 familiar history
-    "Affixes",          -- 11 familiar affixes
-    "Montures",         -- 12 mount sheets
+    "Blessures",        -- 9
+    "Familier",         -- 10 familiar section
+    "Historique",       -- 11 familiar history
+    "Affixes",          -- 12 familiar affixes
+    "Montures",         -- 13 mount sheets
   }
 
   local TAB_ICONS = {
     "INV_Misc_Book_09", "INV_Misc_Rune_01", "INV_Inscription_Pigment_Violet", "Ability_DualWield",
     "Spell_Shadow_UnholyFrenzy", "INV_Misc_GroupLooking", "INV_Misc_Book_11", "INV_Misc_Note_01",
+    "INV_Misc_Bandage_01",
     "Ability_Hunter_BeastTaming", "INV_Misc_Note_01", "Spell_Shadow_UnholyFrenzy", "Ability_Mount_RidingHorse",
   }
   local NAV_PAD = 8
@@ -1309,10 +1312,11 @@ function ns.UI_Init()
     [6] = "Choix de la classe : couleurs, ressources et seuils associés.",
     [7] = "Techniques personnelles, classées dans leur ordre d’affichage.",
     [8] = "Journal des évènements du personnage.",
-    [9] = "Fiche du familier : PV, armure, attaque et actions.",
-    [10] = "Journal des évènements du familier.",
-    [11] = "Affixes de zone : bonus et malus temporaires appliqués au familier.",
-    [12] = "Montures : PV, armure, esquive et lien avec le familier.",
+    [TAB_IDS.PLAYER_WOUNDS] = "Blessures, séquelles et cicatrices RP. Carnet privé.",
+    [TAB_IDS.PET_MAIN] = "Fiche du familier : PV, armure, attaque et actions.",
+    [TAB_IDS.PET_HISTORY] = "Journal des évènements du familier.",
+    [TAB_IDS.PET_AFFIXES] = "Affixes de zone : bonus et malus temporaires appliqués au familier.",
+    [TAB_IDS.MOUNTS] = "Montures : PV, armure, esquive et lien avec le familier.",
   }
 
   local function mkTab(text, idx)
@@ -1416,6 +1420,7 @@ function ns.UI_Init()
 
   local function repositionSidebarTabs()
     local prev = nil
+    local height = activeSection == 1 and frame:GetHeight() < 500 and 25 or NAV_BTN_H
     for i = 1, #UI.tabs do
       local tab = UI.tabs[i]
       if not tab then break end
@@ -1425,6 +1430,7 @@ function ns.UI_Init()
       if (UI.tabHidden and UI.tabHidden[i]) or sectionHide then
         tab:Hide()
       else
+        tab:SetHeight(height)
         tab:Show()
         tab:ClearAllPoints()
         if not prev then
@@ -1436,6 +1442,8 @@ function ns.UI_Init()
       end
     end
   end
+
+  sidebar:HookScript("OnSizeChanged", repositionSidebarTabs)
 
   for i = 1, #TAB_TEXTS do
     mkTab(TAB_TEXTS[i], i)
@@ -1449,9 +1457,10 @@ function ns.UI_Init()
   local pageClasses = mkPage()   -- 6 (was 3)
   local pageGrimoire = mkPage()  -- 7
   local pageHistory = mkPage()   -- 8
-  local pagePetHP      = mkPage() -- 9: familiar – Fiche (merged)
-  local pagePetArmor   = mkPage() -- 10: familiar – Historique
-  local pagePetAffixes = mkPage() -- 11: familiar – Affixes
+  local pageWounds     = mkPage() -- Personnage – Blessures
+  local pagePetHP      = mkPage() -- Familier – Fiche
+  local pagePetArmor   = mkPage() -- Familier – Historique
+  local pagePetAffixes = mkPage() -- Familier – Affixes
   local pageMounts = mkPage()
   UI.pageHistory = pageHistory
   UI.grimoirePage = pageGrimoire
@@ -1582,12 +1591,14 @@ function ns.UI_Init()
     end
   end
   UI.refreshPopupToggleBtn = refreshPopupToggleBtn
+  UI.popupToggleButton = popupToggleBtn
 
   popupToggleBtn:SetScript("OnClick", function()
     local sdb = ns.GetDB and ns.GetDB() or {}
     sdb.settings = sdb.settings or {}
     sdb.settings.popupOnTarget = not (sdb.settings.popupOnTarget ~= false)
     refreshPopupToggleBtn()
+    if ns.TargetPopup then ns.TargetPopup:OnTargetChanged() end
   end)
 
   popupToggleBtn:SetScript("OnEnter", function(self)
@@ -1646,7 +1657,7 @@ function ns.UI_Init()
     if StaticPopup_Show then StaticPopup_Show("GROSORTEIL_RESET_DEFAULTS") end
   end)
   resetBtn:ClearAllPoints()
-  resetBtn:SetPoint("BOTTOM", popupToggleBtn, "TOP", 0, 10)
+  resetBtn:SetPoint("BOTTOM", sidebar, "BOTTOM", 0, SECT_BTN_H + NAV_PAD + 46)
   if resetBtn._fs then
     resetBtn._fs:SetTextColor(1.00, 0.55, 0.40, 1)
   end
@@ -1716,7 +1727,11 @@ function ns.UI_Init()
   tabCtx.page = pageHistory
   ns.UI_BuildHistoryTab(tabCtx)
 
-  -- Onglet 9 : Familier — Fiche
+  tabCtx.page = pageWounds
+  ns.UI_BuildWoundsTab(tabCtx)
+  ns.WoundsPopup.BindTargetPreview(tabCtx)
+
+  -- Familier — Fiche
   tabCtx.page = pagePetHP
   ns.UI_BuildPetFicheTab(tabCtx)
   UI.inputs.petName            = tabCtx.petInputs.petName
@@ -1733,11 +1748,11 @@ function ns.UI_Init()
   UI.inputs.petMsArmor         = tabCtx.petInputs.petMsArmor
   UI.inputs.petActionVal       = tabCtx.petInputs.petActionVal
 
-  -- Onglet 10 : Familier — Historique
+  -- Familier — Historique
   tabCtx.page = pagePetArmor
   ns.UI_BuildPetHistoryTab(tabCtx)
 
-  -- Onglet 11 : Familier — Affixes
+  -- Familier — Affixes
   tabCtx.page = pagePetAffixes
   ns.UI_BuildAffixesTab(tabCtx, { pet = true })
 

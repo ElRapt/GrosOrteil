@@ -51,6 +51,11 @@ def main():
     toc = files["GrosOrteil.toc"].decode("utf-8-sig")
     if not re.search(rf"^## Version: {re.escape(version)}\s*$", toc, re.M):
         raise ValueError("Tag and TOC versions differ")
+    # Wound-panel texture and its redistribution terms are referenced outside the TOC.
+    for name in ("FleshWoundBody.tga", "FleshWound-LICENSE.txt", "FleshWound-NOTICE.txt"):
+        asset = f"Textures/{name}"
+        if "GrosOrteil_UI_Wounds.lua" in files:
+            include(asset)
     for name in tracked:
         path = PurePosixPath(name)
         if name.startswith("Libs/") and path.name.lower().startswith(("license", "copying")):
