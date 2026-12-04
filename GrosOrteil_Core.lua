@@ -206,8 +206,19 @@ local function deepCopyTable(value, seen)
   return out
 end
 
+-- History entries are read-only once pushed. Copy the bounded list, not the
+-- entries, so restoring a snapshot keeps the exact ordering and 60-entry cap.
+local function copyHistory(history)
+  local copy = {}
+  if type(history) == "table" then
+    for i = 1, #history do copy[i] = history[i] end
+  end
+  return copy
+end
+
 local function deepCopyState(s)
   local c = copyKeys(s, SNAPSHOT_SCALARS)
+  c.history = copyHistory(s.history)
   c.affixes, c.affixApplied, c.affixTurns = copyAffixTables(s)
   c.customAffixes = deepCopyTable(s.customAffixes)
   local ms = s.magicShield
@@ -263,6 +274,7 @@ local function restoreSnapshot(snap)
   s.affixApplied = affixApplied or {}
   s.affixTurns   = affixTurns   or {}
   s.customAffixes = deepCopyTable(snap.customAffixes) or {}
+  s.history = copyHistory(snap.history)
   s.wounds.hit25 = snap.wounds.hit25
   s.wounds.hit10 = snap.wounds.hit10
   if snap.meter then
@@ -307,6 +319,8 @@ function Core.Undo()
   redoStack[#redoStack + 1] = deepCopyState(Core.state)
   local snap = table.remove(undoStack)
   restoreSnapshot(snap)
+  -- Undo/redo is a transaction boundary even if edited again this frame.
+  undoCoalesce = false
   prevSnapshot = deepCopyState(Core.state)
   notify()
 end
@@ -316,6 +330,8 @@ function Core.Redo()
   undoStack[#undoStack + 1] = deepCopyState(Core.state)
   local snap = table.remove(redoStack)
   restoreSnapshot(snap)
+  -- Undo/redo is a transaction boundary even if edited again this frame.
+  undoCoalesce = false
   prevSnapshot = deepCopyState(Core.state)
   notify()
 end
@@ -744,7 +760,13 @@ function Core.ClearHistory()
   else
     s.history = {}
   end
-  bump(); notify()
+  -- Clearing the log is permanent, not a gameplay edit. Keep existing
+  -- undo/redo states, but do not let either stack bring back cleared entries.
+  for _, snap in ipairs(undoStack) do snap.history = nil end
+  for _, snap in ipairs(redoStack) do snap.history = nil end
+  s.rev = (s.rev or 0) + 1
+  prevSnapshot = deepCopyState(s)
+  notify()
 end
 
 function Core.SetClassKey(classKey)
@@ -1070,10 +1092,8 @@ end
 
 -- Bouclier de mana (mage uniquement)
 
--- Interne : change l'état actif du bouclier de mana et synchronise tempArmor.
--- Mana shield is now treated as an additive armor contribution computed at hit time
--- (see manaShieldArmorContribution() in applyHit). Activating/deactivating no longer
--- mutates s.tempArmor, eliminating desync when the user edits tempArmor directly.
+-- Le bouclier substitue son armure lors du calcul du coup, sans modifier
+-- les valeurs de la fiche. En se brisant, il ne change que son état actif.
 applyManaShieldActive = function(s, newActive)
   local mns = s.manaShield
   if not mns then return end
@@ -1322,16 +1342,13 @@ local function applyHit(s, t, rawAmount, opts)
       mit = math.max(0, (t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
     end
   else
-    local armorVal = opts.armor and ((t.armor or 0) + (t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
-                                 or ((t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
-    -- Active mana shield (Mage only) adds armor to mitigation. This used to be
-    -- folded into tempArmor on (de)activation, which desynced when the user
-    -- edited tempArmor manually.
     local mns = s.manaShield
     if mns and mns.active and s.classKey == "MAGE" then
-      armorVal = armorVal + math.max(0, mns.armor or 0)
+      mit = math.max(0, mns.armor or 0)
+    else
+      mit = opts.armor and ((t.armor or 0) + (t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
+                       or ((t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
     end
-    mit = armorVal
   end
 
   local afterAbsorb = amount

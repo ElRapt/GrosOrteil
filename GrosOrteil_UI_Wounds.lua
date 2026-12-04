@@ -18,12 +18,6 @@ local STATUS = {
   bandaged = "Bandée", bleeding = "Saignement", broken_bone = "Fracture",
   burn = "Brûlure", scarred = "Cicatrice", poisoned = "Empoisonnée", infected = "Infectée",
 }
-local IMPORT_ERRORS = {
-  legacy_unavailable = "Les données FleshWound ne sont pas chargées.",
-  legacy_no_profile = "Aucun profil FleshWound actif pour ce personnage.",
-  legacy_invalid = "Le profil FleshWound n’a pas pu être lu.",
-  storage_unavailable = "Le stockage de GrosOrteil est indisponible.",
-}
 local TGA = "Interface\\AddOns\\GrosOrteil\\Textures\\FleshWoundBody.tga"
 local ROWS = 4
 
@@ -74,7 +68,7 @@ function ns.UI_BuildWoundsTab(ctx)
   label(root, "Notes privées et sans effet sur les PV, les seuils ou les soins.", 0, -29, 420, C.TEXT_DIM)
   local left = panel(root, 0, -49, 157, 265)
   local right = panel(root, 165, -49, 255, 265)
-  local filter, offset, draft, pendingDelete, pendingImport = nil, 1, nil, false, false
+  local filter, offset, draft, pendingDelete = nil, 1, nil, false
   local refresh
 
   local scale = .42
@@ -96,7 +90,7 @@ function ns.UI_BuildWoundsTab(ctx)
       if draft then
         draft.region = regionId; pendingDelete = false
       else
-        filter = regionId; offset = 1; pendingImport = false
+        filter = regionId; offset = 1
       end
       refresh()
     end)
@@ -112,7 +106,7 @@ function ns.UI_BuildWoundsTab(ctx)
   ui.all = button(left, "Toutes les zones", 137, 24, 10, -234)
   ui.all:SetScript("OnClick", function()
     if draft then return end
-    filter, offset, pendingImport = nil, 1, false; refresh()
+    filter, offset = nil, 1; refresh()
   end)
 
   local list = CreateFrame("Frame", nil, right); list:SetAllPoints(right)
@@ -125,14 +119,11 @@ function ns.UI_BuildWoundsTab(ctx)
     local row = compact(button(list, "", 235, 28, 10, -70 - (i - 1) * 32), 235)
     ui.rows[i] = row
   end
-  ui.previous = button(list, "‹", 44, 24, 10, -203)
-  ui.next = button(list, "›", 44, 24, 201, -203)
+  ui.previous = button(list, "<", 44, 24, 10, -203)
+  ui.next = button(list, ">", 44, 24, 201, -203)
   ui.range = label(list, "", 59, -210, 135, C.TEXT_DIM); ui.range:SetJustifyH("CENTER")
   ui.previous:SetScript("OnClick", function() offset = math.max(1, offset - ROWS); refresh() end)
   ui.next:SetScript("OnClick", function() offset = offset + ROWS; refresh() end)
-  ui.import = button(list, "Importer depuis FleshWound…", 235, 25, 10, -232)
-  ui.importConfirm = button(list, "Confirmer l’import", 133, 25, 10, -232)
-  ui.importCancel = button(list, "Annuler", 96, 25, 149, -232)
   ui.feedback = label(root, "", 0, -324, 420, C.TEXT_DIM)
   ui.feedback:SetHeight(34)
   local function feedback(text, failure)
@@ -189,7 +180,7 @@ function ns.UI_BuildWoundsTab(ctx)
   end)
   ui.save = button(editor, "Enregistrer", 93, 25, 10, -232)
   ui.cancel = button(editor, "Annuler", 65, 25, 106, -232)
-  ui.delete = compact(button(editor, "Effacer…", 71, 25, 174, -232), 71)
+  ui.delete = compact(button(editor, "Effacer...", 71, 25, 174, -232), 71)
   ui.deleteConfirm = button(editor, "Confirmer la suppression", 155, 25, 10, -232)
   ui.deleteCancel = button(editor, "Annuler", 74, 25, 171, -232)
   Theme.StyleButton(ui.save, "primary")
@@ -200,7 +191,7 @@ function ns.UI_BuildWoundsTab(ctx)
     draft = { id = row and row.id, region = row and row.region or filter or 1,
       severity = row and row.severity or "unknown", statuses = {} }
     for _, token in ipairs(row and row.statuses or {}) do draft.statuses[token] = true end
-    pendingDelete, pendingImport = false, false
+    pendingDelete = false
     note:SetText(row and row.text or "")
     note:SetCursorPosition(0); noteScroll:SetVerticalScroll(0); syncNoteRect()
     feedback("Saisis une description, puis enregistre la note.")
@@ -214,7 +205,7 @@ function ns.UI_BuildWoundsTab(ctx)
       if not entry then return end
       local severity = SEVERITY[entry.severity] or SEVERITY.unknown
       GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:ClearLines()
-      GameTooltip:AddLine(REGIONS[entry.region][1] .. " · " .. severity[1], severity[2], severity[3], severity[4])
+      GameTooltip:AddLine(REGIONS[entry.region][1] .. " - " .. severity[1], severity[2], severity[3], severity[4])
       if entry.text ~= "" then GameTooltip:AddLine(quietText(entry.text), 1, 1, 1, true) end
       local statuses = {}
       for _, token in ipairs(entry.statuses) do if STATUS[token] then statuses[#statuses + 1] = STATUS[token] end end
@@ -255,14 +246,15 @@ function ns.UI_BuildWoundsTab(ctx)
       if token ~= "none" and draft.statuses[token] then statuses[#statuses + 1] = token end
     end
     local text = note:GetText()
-    if not text:find("%S") then feedback("Saisis une description avant d’enregistrer.", true); return end
+    if not text:find("%S") then feedback("Saisis une description avant d'enregistrer.", true); return end
     if #text > (W.MAX_TEXT_BYTES or 4096) then feedback("La description est trop longue.", true); return end
     local saved
     if draft.id then saved = W.Update(draft.id, draft.region, text, draft.severity, statuses)
     else saved = W.Add(draft.region, text, draft.severity, statuses) end
-    if not saved then feedback("Impossible d’enregistrer cette note.", true); return end
+    if not saved then feedback("Impossible d'enregistrer cette note.", true); return end
     filter, offset = draft.region, 1
     closeDraft("Note enregistrée.")
+    if ns.WoundsPopup then ns.WoundsPopup.Refresh() end
   end)
   ui.delete:SetScript("OnClick", function()
     if not (draft and draft.id) then return end
@@ -277,29 +269,8 @@ function ns.UI_BuildWoundsTab(ctx)
     if not (draft and draft.id and pendingDelete) then return end
     if not W.Remove(draft.id) then feedback("Impossible de supprimer cette note.", true); return end
     closeDraft("Note supprimée.")
+    if ns.WoundsPopup then ns.WoundsPopup.Refresh() end
   end)
-  ui.import:SetScript("OnClick", function()
-    if draft then return end
-    pendingImport = true
-    feedback("Copie une fois le profil FleshWound actif ici, sans modifier l’original.")
-    refresh()
-  end)
-  ui.importCancel:SetScript("OnClick", function()
-    pendingImport = false; feedback(); refresh()
-  end)
-  ui.importConfirm:SetScript("OnClick", function()
-    if draft or not pendingImport then return end
-    pendingImport = false
-    local count, err = W.ImportActiveFleshWound()
-    if count == nil then feedback(IMPORT_ERRORS[err] or "Import FleshWound indisponible.", true)
-    elseif count == 0 then feedback("Aucune nouvelle note à importer.")
-    else
-      filter, offset = nil, 1
-      feedback(count == 1 and "1 note importée." or (count .. " notes importées."))
-    end
-    refresh()
-  end)
-
   refresh = function()
     local all, visible, counts, maxSeverity = W.List() or {}, {}, {}, {}
     for _, entry in ipairs(all) do
@@ -318,15 +289,15 @@ function ns.UI_BuildWoundsTab(ctx)
       else
         Theme.BindColor(hot.tint, "SetColorTexture", C.BROWN_DARK, .55)
       end
-      hot.summary = count and (count .. (count == 1 and " note · " or " notes · ") .. (severity and severity[1] or "")) or nil
+      hot.summary = count and (count .. (count == 1 and " note - " or " notes - ") .. (severity and severity[1] or "")) or nil
     end
     if draft then
       list:Hide(); editor:Show()
-      ui.editTitle:SetText(REGIONS[draft.region][1] .. (draft.id and " · Modifier la note" or " · Nouvelle note"))
-      ui.severity:SetText("Gravité : " .. (SEVERITY[draft.severity] or SEVERITY.unknown)[1] .. " ▾")
+      ui.editTitle:SetText(REGIONS[draft.region][1] .. (draft.id and " - Modifier la note" or " - Nouvelle note"))
+      ui.severity:SetText("Gravité : " .. (SEVERITY[draft.severity] or SEVERITY.unknown)[1])
       for token, status in pairs(ui.statuses) do
         local active = draft.statuses[token]
-        status:SetText((active and "✓ " or "") .. STATUS[token])
+        status:SetText((active and "+ " or "") .. STATUS[token])
         Theme.SetButtonSelected(status, active and {r = .46, g = .70, b = .87} or false)
       end
       ui.save:SetShown(not pendingDelete); ui.cancel:SetShown(not pendingDelete)
@@ -342,17 +313,15 @@ function ns.UI_BuildWoundsTab(ctx)
         row.entry = entry
         if entry then
           local styling = SEVERITY[entry.severity] or SEVERITY.unknown
-          row:SetText((filter and styling[1] or (REGIONS[entry.region][1] .. " · " .. styling[1]))
-            .. (entry.text ~= "" and (" · " .. quietText(entry.text)) or ""))
+          row:SetText((filter and styling[1] or (REGIONS[entry.region][1] .. " - " .. styling[1]))
+            .. (entry.text ~= "" and (" - " .. quietText(entry.text)) or ""))
           row:Show()
         else row:Hide() end
       end
       ui.empty:SetText(#visible == 0 and "Aucune note dans cette sélection." or "")
-      ui.range:SetText(#visible > 0 and (offset .. "–" .. math.min(offset + ROWS - 1, #visible) .. " / " .. #visible) or "")
+      ui.range:SetText(#visible > 0 and (offset .. "-" .. math.min(offset + ROWS - 1, #visible) .. " / " .. #visible) or "")
       ctx.setButtonEnabled(ui.previous, offset > 1)
       ctx.setButtonEnabled(ui.next, offset < last)
-      ui.import:SetShown(not pendingImport)
-      ui.importConfirm:SetShown(pendingImport); ui.importCancel:SetShown(pendingImport)
     end
     ctx.setButtonEnabled(ui.all, not draft and filter ~= nil)
   end
@@ -361,11 +330,182 @@ function ns.UI_BuildWoundsTab(ctx)
   end)
   page:HookScript("OnHide", function()
     note:ClearFocus()
-    if pendingDelete or pendingImport then
-      pendingDelete, pendingImport = false, false
+    if pendingDelete then
+      pendingDelete = false
       feedback(draft and "Saisis une description, puis enregistre la note." or nil)
     end
   end)
   refresh()
   return refresh
+end
+
+-- An independent read-only window; does not open the editor or broadcast notes.
+local Popup = {}
+ns.WoundsPopup = Popup
+local view
+local POPUP_ROWS = 5
+local function plain(text)
+  -- Treat pipes as text, not WoW color/texture/link markup.
+  return (text:gsub("|", "||"))
+end
+
+local function buildPopup(ctx)
+  local Theme, C, W = ns.Theme, ctx.C, ns.Wounds
+  local mkButton = ctx.mkButton
+  local win = CreateFrame("Frame", "GrosOrteilFleshWoundPopup", UIParent, "BackdropTemplate")
+  win:SetSize(429, 332)
+  win:SetPoint("TOPLEFT", ns.UI.frame, "TOPRIGHT", 8, 0)
+  win:SetClampedToScreen(true); win:SetFrameStrata("DIALOG")
+  win:EnableMouse(true); win:Hide()
+  win:SetBackdrop({ bgFile = ctx.TEX.FLAT, edgeFile = ctx.TEX.FLAT, edgeSize = 1 })
+  Theme.ApplyNoteSkin(win, .98)
+  local ui = { frame = win, regions = {}, rows = {} }
+  local filter, offset, selected = nil, 1, nil
+
+  local function label(parent, text, x, y, width, color)
+    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y); fs:SetWidth(width)
+    fs:SetJustifyH("LEFT"); fs:SetText(text)
+    Theme.BindColor(fs, "SetTextColor", color or C.TEXT_LABEL, 1)
+    return fs
+  end
+  Theme.SectionHeader(win, "FleshWound", -10, 429)
+  ui.owner = label(win, "Mon profil - Lecture seule", 16, -39, 288, C.TEXT_DIM)
+  ui.close = mkButton(win, "Fermer", 66, 22, 349, -10, function() win:Hide() end)
+  local body = win:CreateTexture(nil, "ARTWORK")
+  local scale = .42
+  body:SetSize(300 * scale, 500 * scale); body:SetTexture(TGA)
+  body:SetPoint("TOPLEFT", win, "TOPLEFT", 17, -70)
+  local severityRank = {}
+  for i, key in ipairs(W.SEVERITIES) do severityRank[key] = i end
+
+  for id, region in ipairs(REGIONS) do
+    local regionId = id
+    local hot = CreateFrame("Button", nil, win)
+    hot:SetSize(region[4] * scale, region[5] * scale)
+    hot:SetPoint("BOTTOMLEFT", body, "BOTTOMLEFT", region[2] * scale, region[3] * scale)
+    hot.tint = hot:CreateTexture(nil, "ARTWORK"); hot.tint:SetAllPoints(hot)
+    local highlight = hot:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(hot); highlight:SetColorTexture(1, .85, .60, .30)
+    hot:SetScript("OnClick", function()
+      filter, offset, selected = regionId, 1, nil
+      ui.refresh()
+    end)
+    hot:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:ClearLines()
+      GameTooltip:AddLine(region[1])
+      GameTooltip:AddLine(self.countText or "Aucune note", 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    hot:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ui.regions[id] = hot
+  end
+  ui.all = mkButton(win, "Toutes les zones", 130, 23, 16, -288, function()
+    filter, offset, selected = nil, 1, nil
+    ui.refresh()
+  end)
+
+  ui.title = label(win, "", 156, -70, 257, C.TEXT_TITLE)
+  local list = CreateFrame("Frame", nil, win); list:SetAllPoints(win)
+  ui.empty = label(list, "", 156, -107, 257, C.TEXT_DIM)
+  for i = 1, POPUP_ROWS do
+    local row = mkButton(list, "", 257, 29, 156, -92 - (i - 1) * 34)
+    row:SetScript("OnClick", function(self)
+      if not self.entry then return end
+      selected = self.entry.id
+      ui.detailScroll:SetVerticalScroll(0)
+      ui.refresh()
+    end)
+    row._fs:SetWidth(244); row._fs:SetMaxLines(1)
+    ui.rows[i] = row
+  end
+  ui.previous = mkButton(list, "<", 44, 23, 156, -267, function()
+    offset = math.max(1, offset - POPUP_ROWS); ui.refresh()
+  end)
+  ui.next = mkButton(list, ">", 44, 23, 369, -267, function()
+    offset = offset + POPUP_ROWS; ui.refresh()
+  end)
+  ui.range = label(list, "", 205, -272, 159, C.TEXT_DIM); ui.range:SetJustifyH("CENTER")
+
+  local detail = CreateFrame("Frame", nil, win); detail:SetAllPoints(win); detail:Hide()
+  local scroll = CreateFrame("ScrollFrame", nil, detail, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", detail, "TOPLEFT", 156, -105)
+  scroll:SetSize(233, 167)
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(233, 167); scroll:SetScrollChild(child)
+  ui.detailScroll = scroll
+  ui.detailText = label(child, "", 0, 0, 228, C.TEXT_BRIGHT)
+  ui.detailText:SetWordWrap(true)
+  ui.back = mkButton(detail, "Retour aux notes", 143, 23, 156, -288, function()
+    selected = nil; ui.refresh()
+  end)
+
+  function ui.refresh()
+    local notes, counts, ranks, active, visible = W.List(), {}, {}, nil, {}
+    for _, entry in ipairs(notes) do
+      local region = entry.region
+      counts[region] = (counts[region] or 0) + 1
+      ranks[region] = math.max(ranks[region] or 0, severityRank[entry.severity] or 0)
+      if not filter or region == filter then visible[#visible + 1] = entry end
+      if entry.id == selected then active = entry end
+    end
+    local player = UnitName and UnitName("player")
+    ui.owner:SetText(type(player) == "string" and (plain(player) .. " - Lecture seule") or "Mon profil - Lecture seule")
+    for id, hot in ipairs(ui.regions) do
+      local severity, count = SEVERITY[W.SEVERITIES[ranks[id]]], counts[id]
+      local color = id == filter and C.GOLD_BRIGHT
+        or severity and {severity[2], severity[3], severity[4]} or C.BROWN_DARK
+      Theme.BindColor(hot.tint, "SetColorTexture", color, count and .62 or .43)
+      hot.countText = count and (count .. (count == 1 and " note" or " notes")) or nil
+    end
+    ctx.setButtonEnabled(ui.all, filter ~= nil or selected ~= nil)
+    if active then
+      list:Hide(); detail:Show()
+      local severity = SEVERITY[active.severity] or SEVERITY.unknown
+      ui.title:SetText(REGIONS[active.region][1] .. " - " .. severity[1])
+      local statuses = {}
+      for _, token in ipairs(active.statuses) do
+        if STATUS[token] then statuses[#statuses + 1] = STATUS[token] end
+      end
+      local intro = #statuses > 0 and ("Etats : " .. table.concat(statuses, ", ") .. "\n\n") or ""
+      ui.detailText:SetText(intro .. plain(active.text))
+      local textHeight = ui.detailText.GetStringHeight and ui.detailText:GetStringHeight() or 0
+      child:SetHeight(math.max(167, textHeight + 4))
+      return
+    end
+    selected = nil
+    detail:Hide(); list:Show()
+    ui.title:SetText(filter and REGIONS[filter][1] or "Toutes les zones")
+    local last = math.floor(math.max(0, #visible - 1) / POPUP_ROWS) * POPUP_ROWS + 1
+    offset = math.min(offset, last)
+    for i, row in ipairs(ui.rows) do
+      local entry = visible[offset + i - 1]
+      row.entry = entry
+      if entry then
+        local region = filter and "" or (REGIONS[entry.region][1] .. " - ")
+        row:SetText(region .. plain(entry.text:gsub("[\r\n]+", " ")))
+      end
+      row:SetShown(entry ~= nil)
+    end
+    ui.empty:SetText(#visible == 0 and "Aucune blessure dans cette sélection." or "")
+    ui.range:SetText(#visible > 0 and (offset .. "-" .. math.min(offset + POPUP_ROWS - 1, #visible) .. " / " .. #visible) or "")
+    ctx.setButtonEnabled(ui.previous, offset > 1)
+    ctx.setButtonEnabled(ui.next, offset < last)
+  end
+
+  function ui.open()
+    filter, offset, selected = nil, 1, nil
+    ui.refresh(); win:Show()
+  end
+  Popup.ui = ui
+  return ui
+end
+
+function Popup.Toggle(ctx)
+  view = view or buildPopup(ctx)
+  if view.frame:IsShown() then view.frame:Hide() else view.open() end
+end
+
+function Popup.Refresh()
+  if view and view.frame:IsShown() then view.refresh() end
 end

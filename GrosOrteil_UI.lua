@@ -116,8 +116,10 @@ local function updateWindowTitle()
   if not UI or not UI.title or not UI.title.SetText then return end
   if UI.TAB_IDS and UI.activeTab and UI.activeTab >= UI.TAB_IDS.PET_MAIN then
     local mountTab = UI.TAB_IDS and UI.activeTab == UI.TAB_IDS.MOUNTS
-    local pet = mountTab and ns.Mounts.GetSelected() or (Core and Core.state and Core.state.pet)
-    UI.title:SetText(pet and (mountTab or pet.enabled) and pet.name or "Familier")
+    local pet
+    if mountTab then pet = ns.Mounts.GetSelected()
+    else pet = Core and Core.state and Core.state.pet end
+    UI.title:SetText(pet and (mountTab or pet.enabled) and pet.name or (mountTab and "Montures" or "Familier"))
     return
   end
   local profileName = getTRP3ProfileName()
@@ -232,8 +234,8 @@ end
 
 local function formatHistoryText(history, subjectFilter)
   if History and History.FormatHistoryText then
-    local depth = (Core and Core.GetUndoDepth and Core.GetUndoDepth()) or 0
-    return History.FormatHistoryText(history, depth, subjectFilter)
+    -- Core restores the visible entries with the gameplay snapshot.
+    return History.FormatHistoryText(history, 0, subjectFilter)
   end
   return nil
 end
@@ -1568,7 +1570,7 @@ function ns.UI_Init()
   -- Popup-on-target toggle icon button, centered above the two sect buttons.
   local popupToggleBtn = CreateFrame("Button", nil, sidebar)
   popupToggleBtn:SetSize(26, 26)
-  popupToggleBtn:SetPoint("BOTTOM", sidebar, "BOTTOM", 0, SECT_BTN_H + NAV_PAD + 10)
+  popupToggleBtn:SetPoint("BOTTOM", sidebar, "BOTTOM", -17, SECT_BTN_H + NAV_PAD + 10)
   popupToggleBtn:SetFrameLevel(sidebar:GetFrameLevel() + 5)
   popupToggleBtn:SetNormalTexture("Interface\\Icons\\INV_Misc_Eye_01")
   popupToggleBtn:SetHighlightTexture("Interface\\Icons\\INV_Misc_Eye_01")
@@ -1616,6 +1618,22 @@ function ns.UI_Init()
 
   refreshPopupToggleBtn()
 
+  local woundsPopupBtn = CreateFrame("Button", nil, sidebar)
+  woundsPopupBtn:SetSize(26, 26)
+  woundsPopupBtn:SetPoint("LEFT", popupToggleBtn, "RIGHT", 8, 0)
+  woundsPopupBtn:SetFrameLevel(sidebar:GetFrameLevel() + 5)
+  woundsPopupBtn:SetNormalTexture("Interface\\Icons\\INV_Misc_Bandage_01")
+  woundsPopupBtn:SetHighlightTexture("Interface\\Icons\\INV_Misc_Bandage_01")
+  woundsPopupBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+    GameTooltip:ClearLines()
+    GameTooltip:SetText("FleshWound")
+    GameTooltip:AddLine("Ouvrir ou fermer mon profil de blessures en lecture seule.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  woundsPopupBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  UI.woundsPopupButton = woundsPopupBtn
+
   local distanceButton = mkButton(frame, "Distances", 92, 22, 0, 0, function()
     if ns.Distance then ns.Distance.Toggle() end
   end)
@@ -1653,7 +1671,7 @@ function ns.UI_Init()
     if StaticPopup_Show then StaticPopup_Show("GROSORTEIL_RESET_DEFAULTS") end
   end)
   resetBtn:ClearAllPoints()
-  resetBtn:SetPoint("BOTTOM", popupToggleBtn, "TOP", 0, 10)
+  resetBtn:SetPoint("BOTTOM", sidebar, "BOTTOM", 0, SECT_BTN_H + NAV_PAD + 46)
   if resetBtn._fs then
     resetBtn._fs:SetTextColor(1.00, 0.55, 0.40, 1)
   end
@@ -1725,6 +1743,7 @@ function ns.UI_Init()
 
   tabCtx.page = pageWounds
   ns.UI_BuildWoundsTab(tabCtx)
+  woundsPopupBtn:SetScript("OnClick", function() ns.WoundsPopup.Toggle(tabCtx) end)
 
   -- Familier — Fiche
   tabCtx.page = pagePetHP
@@ -1772,8 +1791,10 @@ function ns.UI_Init()
     if activeSection == 2 then
       -- Familiar section: show pet HP on the main bar.
       local mountTab = UI.activeTab == TAB_IDS.MOUNTS
-      local pet = mountTab and ns.Mounts.GetSelected() or (type(s.pet) == "table" and s.pet or {})
-      local petEnabled = mountTab or not not pet.enabled
+      local pet
+      if mountTab then pet = ns.Mounts.GetSelected()
+      else pet = type(s.pet) == "table" and s.pet or {} end
+      local petEnabled = pet and (mountTab or pet.enabled)
       if UI.updateSidebarEmblem then UI.updateSidebarEmblem(nil, true) end
       if UI.plaqueSub then UI.plaqueSub:SetText(mountTab and "Monture" or "Familier") end
       if petEnabled then
@@ -1799,9 +1820,9 @@ function ns.UI_Init()
           capText:SetText(string.format("Plafond de soins : %d%%", roundPct(petCap)))
         end
       else
-        if UI.title then UI.title:SetText("Familier") end
+        if UI.title then UI.title:SetText(mountTab and "Montures" or "Familier") end
         hpBar:SetValue(0)
-        hpText:SetText("Aucun familier actif")
+        hpText:SetText(mountTab and "Aucune fiche sélectionnée" or "Aucun familier actif")
         Shared.UpdateHpShieldOverlays(UI.hpBlockOverlay, UI.hpMagicBlockOverlay, hpBar, 0, 1, 0, 0)
         UI.hpMarkerCache.baseMaxHp = 0
         UI.hpMarkerCache.effMaxHp  = 1
