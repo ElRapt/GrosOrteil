@@ -232,8 +232,8 @@ end
 
 local function formatHistoryText(history, subjectFilter)
   if History and History.FormatHistoryText then
-    local depth = (Core and Core.GetUndoDepth and Core.GetUndoDepth()) or 0
-    return History.FormatHistoryText(history, depth, subjectFilter)
+    -- Core restores the visible entries with the gameplay snapshot.
+    return History.FormatHistoryText(history, 0, subjectFilter)
   end
   return nil
 end
