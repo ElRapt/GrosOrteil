@@ -62,11 +62,11 @@ T.describe("E2E play session", function()
     -- ─── Step 2: take a series of hits exercising all mitigation layers
     Core.SetTempBlock(15)
     Core.SetMagicShield(20, 20, 0)
-    Core.SetManaShieldArmor(0); Core.SetManaShieldActive(true)
+    Core.SetManaShieldArmor(10); Core.SetManaShieldActive(true)
     -- Dodged hit: dodge=10 ≥ damage=10
     Core.DamageWithArmor(10)
     T.assertEq(Core.state.hp, 100, "dodged hit at threshold")
-    -- Big hit: 60 → block 15 → magic 20 → armor 10 → mana 15
+    -- Big hit: 60 → block 15 → magic 20 → mana shield armor 10 → mana 15
     Core.DamageWithArmor(60)
     T.assertEq(Core.state.tempBlock, 0, "block fully consumed")
     T.assertEq(Core.state.magicShield.hp, 0, "magic shield fully consumed")

@@ -1070,10 +1070,8 @@ end
 
 -- Bouclier de mana (mage uniquement)
 
--- Interne : change l'état actif du bouclier de mana et synchronise tempArmor.
--- Mana shield is now treated as an additive armor contribution computed at hit time
--- (see manaShieldArmorContribution() in applyHit). Activating/deactivating no longer
--- mutates s.tempArmor, eliminating desync when the user edits tempArmor directly.
+-- Le bouclier substitue son armure lors du calcul du coup, sans modifier
+-- les valeurs de la fiche. En se brisant, il ne change que son état actif.
 applyManaShieldActive = function(s, newActive)
   local mns = s.manaShield
   if not mns then return end
@@ -1322,16 +1320,13 @@ local function applyHit(s, t, rawAmount, opts)
       mit = math.max(0, (t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
     end
   else
-    local armorVal = opts.armor and ((t.armor or 0) + (t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
-                                 or ((t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
-    -- Active mana shield (Mage only) adds armor to mitigation. This used to be
-    -- folded into tempArmor on (de)activation, which desynced when the user
-    -- edited tempArmor manually.
     local mns = s.manaShield
     if mns and mns.active and s.classKey == "MAGE" then
-      armorVal = armorVal + math.max(0, mns.armor or 0)
+      mit = math.max(0, mns.armor or 0)
+    else
+      mit = opts.armor and ((t.armor or 0) + (t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
+                       or ((t.trueArmor or 0) + math.max(0, t.tempArmor or 0))
     end
-    mit = armorVal
   end
 
   local afterAbsorb = amount
