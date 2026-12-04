@@ -492,6 +492,70 @@ function Theme.AddHover(button)
   button:HookScript("OnHide", clear)
 end
 
+-- Flat backdrop edges are tiled and pixel-snapped separately. Thin edges
+-- can disappear at fractional translations in a ScrollFrame. Draw compact
+-- flat outlines as four filled strips, still owned and clipped by the button.
+local function sizeCompactOutline(button)
+  local scale = button:GetEffectiveScale()
+  local pixel = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and scale > 0
+    and PixelUtil.GetPixelToUIUnitFactor() / scale or 1
+  local t = math.min(math.max(style.borderSize, pixel), button:GetWidth() / 2, button:GetHeight() / 2)
+  local edges = button._goCompactEdges
+  edges.top:SetHeight(t); edges.bottom:SetHeight(t)
+  for _, side in ipairs({"left", "right"}) do
+    local edge = edges[side]
+    local upper = side == "left" and "TOPLEFT" or "TOPRIGHT"
+    local lower = side == "left" and "BOTTOMLEFT" or "BOTTOMRIGHT"
+    edge:SetPoint(upper, button, upper, 0, -t)
+    edge:SetPoint(lower, button, lower, 0, t)
+    edge:SetWidth(t)
+  end
+end
+
+local function applyCompactOutline(button)
+  local flat = style.border == "flat"
+  if flat then
+    -- Reuse a backdrop only while its insets remain current.
+    local backdrop = Theme.Backdrop
+    if button._goCompactBasis ~= backdrop then
+      button._goCompactBasis = backdrop
+      button._goCompactBackdrop = {bgFile = backdrop.bgFile, insets = backdrop.insets}
+    end
+    button:SetBackdrop(button._goCompactBackdrop)
+    sizeCompactOutline(button)
+  else
+    button:SetBackdrop(Theme.Backdrop)
+  end
+  for _, edge in pairs(button._goCompactEdges) do edge:SetShown(flat) end
+end
+
+local function buildCompactOutline(button)
+  local edges = {}
+  for _, side in ipairs({"top", "bottom", "left", "right"}) do
+    local edge = button:CreateTexture(nil, "BORDER")
+    if edge.SetSnapToPixelGrid then edge:SetSnapToPixelGrid(false) end
+    if edge.SetTexelSnappingBias then edge:SetTexelSnappingBias(0) end
+    edges[side] = edge
+  end
+  edges.top:SetPoint("TOPLEFT", button); edges.top:SetPoint("TOPRIGHT", button)
+  edges.bottom:SetPoint("BOTTOMLEFT", button); edges.bottom:SetPoint("BOTTOMRIGHT", button)
+  button._goCompactEdges = edges
+  local function resize(self)
+    if style.border == "flat" then sizeCompactOutline(self) end
+  end
+  button:HookScript("OnSizeChanged", resize)
+  button:HookScript("OnShow", resize)
+  surfaces[button] = "compactButton"
+  applyCompactOutline(button)
+end
+
+local function buttonBorderColor(button, rgb, alpha)
+  Theme.BindColor(button, "SetBackdropBorderColor", rgb, alpha)
+  if button._goCompactEdges then
+    for _, edge in pairs(button._goCompactEdges) do color(edge, rgb, alpha) end
+  end
+end
+
 local function buttonColors(button)
   local role, selection = button._goRole, rawget(button, "_goSelection")
   local enabled = button:IsEnabled()
@@ -501,24 +565,25 @@ local function buttonColors(button)
   if label then Theme.BindColor(label, "SetTextColor", text, 1) end
   if selection then
     Theme.BindColor(button, "SetBackdropColor", {selection.r * 0.35, selection.g * 0.35, selection.b * 0.35}, 0.95)
-    Theme.BindColor(button, "SetBackdropBorderColor", {selection.r, selection.g, selection.b}, 1)
+    buttonBorderColor(button, {selection.r, selection.g, selection.b}, 1)
   elseif selection == false then
     Theme.BindColor(button, "SetBackdropColor", C.BROWN_DARK, 0.90)
-    Theme.BindColor(button, "SetBackdropBorderColor", C.GOLD_MUTED, 0.80)
+    buttonBorderColor(button, C.GOLD_MUTED, 0.80)
   elseif not enabled then
     Theme.BindColor(button, "SetBackdropColor", C.BROWN_DEEP, 0.65)
-    Theme.BindColor(button, "SetBackdropBorderColor", C.GOLD_MUTED, 0.35)
+    buttonBorderColor(button, C.GOLD_MUTED, 0.35)
   else
-    noteColors(button)
-    if role then Theme.BindColor(button, "SetBackdropBorderColor", rgb, 0.65) end
+    Theme.BindColor(button, "SetBackdropColor", C.NOTE_BG)
+    buttonBorderColor(button, C.BORDER)
+    if role then buttonBorderColor(button, rgb, 0.65) end
   end
 end
 
-function Theme.StyleButton(button, role)
+function Theme.StyleButton(button, role, compact)
   button._goRole = role
   if not rawget(button, "_goStyled") then
     button._goStyled = true
-    Theme.BindBackdrop(button)
+    if compact then buildCompactOutline(button) else Theme.BindBackdrop(button) end
     local enable, disable = button.Enable, button.Disable
     function button:Enable()
       if self:IsEnabled() then return end
@@ -613,6 +678,7 @@ apply = function()
       if rawget(frame, "_goRails") then Theme.ApplyBoardRails(frame) end
     elseif skin == "plaque" then plaqueSkin(frame)
     elseif skin == "bar" then frame:SetStatusBarTexture(Theme.Textures.STATUSBAR)
+    elseif skin == "compactButton" then applyCompactOutline(frame)
     else frame:SetBackdrop(Theme.Backdrop) end
   end
   for region, entry in pairs(colors) do
@@ -623,4 +689,14 @@ apply = function()
   end
   if ns.UI and ns.UI.RefreshThemes then ns.UI.RefreshThemes() end
 end
-events:SetScript("OnEvent", function() apply() end)
+events:RegisterEvent("UI_SCALE_CHANGED")
+events:RegisterEvent("DISPLAY_SIZE_CHANGED")
+events:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_REGEN_ENABLED" then
+    apply()
+  elseif style.border == "flat" then
+    for frame, skin in pairs(surfaces) do
+      if skin == "compactButton" then sizeCompactOutline(frame) end
+    end
+  end
+end)

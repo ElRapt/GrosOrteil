@@ -292,3 +292,14 @@ In WoW:
   Accept/cancel the native color picker, switch tabs while it is open and check
   that another addon's picker is not closed. Offline tests do not render WoW
   fonts/menus or certify the live client; this remains an in-game check.
+
+## Compact button outlines (live client)
+
+In the character sheet with flat borders, scroll slowly past the Chance and
+resource `-` / `+` buttons. Check several UI scales and the default 1-unit
+border. All four edges should remain continuous while a button is fully
+visible; a button crossing the scroll viewport must remain clipped normally.
+Compare with the wider `+ Portées` button, and check hover and clicks. Switch
+between flat, tooltip and no borders to confirm the previous styling still
+works. The mocked test checks edge placement, scale and theme state, not the
+game client's rasterization.
