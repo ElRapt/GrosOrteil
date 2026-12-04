@@ -399,10 +399,12 @@ local function hidePopup()
   if ns.WoundsPopup then ns.WoundsPopup.Close() end
   if popupFrame then
     if popupFrame.woundsButton then popupFrame.woundsButton:Hide() end
-    if popupFrame.fadeOut and popupFrame:IsShown() and not popupFrame.fadeOut:IsPlaying() then
-      popupFrame.fadeOut:Play()
-    else
-      popupFrame:Hide()
+    if popupFrame:IsShown() then
+      if popupFrame.fadeOut then
+        if not popupFrame.fadeOut:IsPlaying() then popupFrame.fadeOut:Play() end
+      else
+        popupFrame:Hide()
+      end
     end
   end
   currentShownSender = nil
@@ -539,40 +541,39 @@ local function createPopup()
   popupFrame:SetScript("OnDragStart", popupFrame.StartMoving)
   popupFrame:SetScript("OnDragStop", popupFrame.StopMovingOrSizing)
 
-  -- Dark tooltip-note skin, matching the cards pinned on the boards.
+  popupFrame:Hide() -- New WoW frames start shown: let the first presentation fade in.
+  -- Same panel, corner rails and header plaque as the main window.
   Theme.ApplyBoardSkin(popupFrame)
+  Theme.ApplyBoardRails(popupFrame)
   popupFrame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -56, 220)
 
-  -- Header plaque band with a gold underline and a class-colored accent.
-  popupFrame.header = popupFrame:CreateTexture(nil, "BORDER")
-  popupFrame.header:SetTexture("Interface\\Buttons\\WHITE8x8")
-  Theme.BindColor(popupFrame.header, "SetVertexColor", C.BROWN_MED, 0.92)
-  popupFrame.header:SetPoint("TOPLEFT", popupFrame, "TOPLEFT", 10, -10)
-  popupFrame.header:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -10, -10)
-  popupFrame.header:SetHeight(46)
+  local plaque = Theme.MakePlaque(popupFrame, 47)
+  popupFrame.plaque = plaque
+  plaque:ClearAllPoints()
+  plaque:SetPoint("TOPLEFT", popupFrame, "TOPLEFT", 13, -9)
+  plaque:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -13, -9)
 
-  popupFrame.headerLine = popupFrame:CreateTexture(nil, "BORDER", nil, 1)
-  popupFrame.headerLine:SetTexture("Interface\\Buttons\\WHITE8x8")
-  Theme.BindColor(popupFrame.headerLine, "SetVertexColor", C.GOLD, 0.35)
-  popupFrame.headerLine:SetPoint("TOPLEFT",  popupFrame.header, "BOTTOMLEFT",  0, 0)
-  popupFrame.headerLine:SetPoint("TOPRIGHT", popupFrame.header, "BOTTOMRIGHT", 0, 0)
-  popupFrame.headerLine:SetHeight(1)
-
-  popupFrame.headerAccent = popupFrame:CreateTexture(nil, "BORDER", nil, 1)
+  popupFrame.headerAccent = plaque:CreateTexture(nil, "ARTWORK")
   popupFrame.headerAccent:SetTexture("Interface\\Buttons\\WHITE8x8")
   popupFrame.headerAccent:SetVertexColor(1.00, 0.675, 0.125, 0.90)
-  popupFrame.headerAccent:SetPoint("TOPLEFT",    popupFrame.header, "TOPLEFT",    0, 0)
-  popupFrame.headerAccent:SetPoint("BOTTOMLEFT", popupFrame.header, "BOTTOMLEFT", 0, 0)
-  popupFrame.headerAccent:SetWidth(3)
+  popupFrame.headerAccent:SetPoint("TOPLEFT", plaque, "TOPLEFT", 1, -3)
+  popupFrame.headerAccent:SetPoint("BOTTOMLEFT", plaque, "BOTTOMLEFT", 1, 3)
+  popupFrame.headerAccent:SetWidth(2)
 
-  popupFrame.title = popupFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-  popupFrame.title:SetPoint("TOPLEFT", popupFrame, "TOPLEFT", 22, -22)
+  popupFrame.title = plaque:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  popupFrame.title:SetPoint("TOPLEFT", popupFrame, "TOPLEFT", 22, -19)
+  popupFrame.title:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -93, -19)
   popupFrame.title:SetJustifyH("LEFT")
+  popupFrame.title:SetWordWrap(false); popupFrame.title:SetMaxLines(1)
+  Theme.BindColor(popupFrame.title, "SetTextColor", C.TEXT_TITLE, 1)
+  popupFrame.title:SetShadowOffset(1, -1)
+  popupFrame.title:SetShadowColor(0, 0, 0, .8)
   popupFrame.title:SetText("Inconnu")
 
-  popupFrame.classText = popupFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  popupFrame.classText:SetPoint("TOPLEFT", popupFrame.title, "BOTTOMLEFT", 0, -3)
+  popupFrame.classText = plaque:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  popupFrame.classText:SetPoint("TOPLEFT", popupFrame, "TOPLEFT", 22, -40)
   popupFrame.classText:SetJustifyH("LEFT")
+  Theme.BindColor(popupFrame.classText, "SetTextColor", C.TEXT_DIM, 1)
   popupFrame.classText:SetText("Classe : Inconnue")
 
   -- 2x2 stat grid: col1 X=18, col2 X=170; row1 Y=-60, row2 Y=-92
@@ -720,7 +721,7 @@ local function createPopup()
   end
 
   -- Round class-hall crest (transparent background, crisp at any size).
-  popupFrame.classIcon = popupFrame:CreateTexture(nil, "ARTWORK")
+  popupFrame.classIcon = plaque:CreateTexture(nil, "ARTWORK")
   popupFrame.classIcon:SetSize(34, 34)
   popupFrame.classIcon:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -24, -20)
 
@@ -823,13 +824,15 @@ local function createPopup()
 
   popupFrame.closeButton = CreateFrame("Button", nil, popupFrame, "UIPanelCloseButton")
   Theme.StyleClose(popupFrame.closeButton)
+  popupFrame.closeButton:SetFrameLevel(plaque:GetFrameLevel() + 2)
   popupFrame.closeButton:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -3, -2)
   popupFrame.closeButton:SetScript("OnClick", hidePopup)
 
   if ns.WoundsPopup then
-    local bandage = CreateFrame("Button", nil, popupFrame)
-    bandage:SetSize(17, 17)
-    bandage:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -35, -4)
+    local bandage = CreateFrame("Button", nil, plaque, "BackdropTemplate")
+    bandage:SetSize(19, 19)
+    bandage:SetPoint("RIGHT", popupFrame.classIcon, "LEFT", -5, 0)
+    Theme.StyleButton(bandage)
     bandage:SetNormalTexture("Interface\\Icons\\INV_Misc_Bandage_01")
     bandage:SetHighlightTexture("Interface\\Icons\\INV_Misc_Bandage_01", "ADD")
     bandage:SetScript("OnClick", function()
@@ -850,9 +853,9 @@ local function createPopup()
   end
 
   -- Stabilisé/Agonie banner (shown only when HP == 0); agonie pulses.
-  popupFrame.statusBanner = popupFrame:CreateFontString(nil, "OVERLAY")
-  popupFrame.statusBanner:SetFont("Fonts\\FRIZQT__.TTF", 15, "OUTLINE")
-  popupFrame.statusBanner:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -36, -22)
+  popupFrame.statusBanner = plaque:CreateFontString(nil, "OVERLAY")
+  popupFrame.statusBanner:SetFont("Fonts\\FRIZQT__.TTF", 12, "OUTLINE")
+  popupFrame.statusBanner:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -90, -39)
   popupFrame.statusBanner:SetJustifyH("RIGHT")
   popupFrame.statusBanner:SetShadowOffset(1, -1)
   popupFrame.statusBanner:SetShadowColor(0, 0, 0, 1)
@@ -861,7 +864,7 @@ local function createPopup()
 
   -- Gentle fade-in when the popup first opens (not on in-place refreshes),
   -- and fade-out when it closes.
-  popupFrame.fadeIn  = Theme.MakeFadeIn(popupFrame, 0.15)
+  popupFrame.fadeIn  = Theme.MakeFadeIn(popupFrame, 0.18)
   popupFrame.fadeOut = Theme.MakeFadeOut(popupFrame, 0.15)
 
   -- Resize grip (drag = rescale, right-click = default), persisted in settings.
@@ -883,14 +886,11 @@ end
 
 local function showForState(targetName, state, petOnly)
   createPopup()
-  -- Cancel a pending close fade (e.g. retarget during the fade).
-  if popupFrame.fadeOut and popupFrame.fadeOut:IsPlaying() then
-    popupFrame.fadeOut:Stop()
-  end
-  local wasShown = popupFrame:IsShown()
-  if not wasShown or currentShownSender ~= targetName or currentShownIsPet ~= (petOnly and true or false) then
-    popupFrame.rangedExpanded = false
-  end
+  local closing = popupFrame.fadeOut and popupFrame.fadeOut:IsPlaying()
+  local samePresentation = popupFrame:IsShown() and not closing
+    and currentShownSender == targetName and currentShownIsPet == (petOnly and true or false)
+  if closing then popupFrame.fadeOut:Stop() end
+  if not samePresentation then popupFrame.rangedExpanded = false end
   currentShownSender = targetName
 
   -- Resolve petOnly: if the pet unit is disabled, suppress the popup entirely.
@@ -986,7 +986,7 @@ local function showForState(targetName, state, petOnly)
     popupFrame.rangedBaseHeight = dynamicHeight
     layoutRangedPopup()
     popupFrame:Show()
-    if not wasShown and popupFrame.fadeIn then popupFrame.fadeIn:Play() end
+    if not samePresentation and popupFrame.fadeIn then popupFrame.fadeIn:Play() end
     return
   end
 
@@ -1207,7 +1207,7 @@ local function showForState(targetName, state, petOnly)
   layoutRangedPopup()
 
   popupFrame:Show()
-  if not wasShown and popupFrame.fadeIn then popupFrame.fadeIn:Play() end
+  if not samePresentation and popupFrame.fadeIn then popupFrame.fadeIn:Play() end
 end
 
 function Popup:OnStateReceived(sender, state)
