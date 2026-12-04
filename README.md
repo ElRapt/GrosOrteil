@@ -117,3 +117,11 @@ remplace l'armure normale, invulnérable et temporaire pour le calcul des dégâ
 Le reste du coup est absorbé par le mana, puis par les PV. Le coup qui brise le
 bouclier utilise encore sa réduction ; le coup suivant reprend l'armure de la
 fiche. Les dégâts directs continuent d'ignorer le bouclier.
+
+## Archive d’installation
+
+Un tag Git au format `vX.Y.Z`, correspondant à la version indiquée dans
+`GrosOrteil.toc`, déclenche le workflow **Package release ZIP**. Téléchargez son
+artefact dans l’onglet **Actions** : il contient `GrosOrteil-vX.Y.Z.zip`.
+Extrayez le dossier `GrosOrteil` de ce ZIP dans `Interface/AddOns`.
+Le workflow ne publie pas de release GitHub.

@@ -17,12 +17,13 @@ def git(*args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("version")
-    args = parser.parse_args()
-    version = args.version
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        parser.error("Expected a version such as 2.6.0")
-    commit = git("rev-parse", f"refs/tags/{version}^{{commit}}").decode().strip()
+    parser.add_argument("tag", help="Version tag, e.g. v2.6.0 (also accepts legacy 2.6.0)")
+    tag = parser.parse_args().tag
+    version_match = re.fullmatch(r"v?((?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2})", tag)
+    if not version_match:
+        parser.error("Expected a version tag such as v2.6.0 or 2.6.0")
+    version = version_match[1]
+    commit = git("rev-parse", f"refs/tags/{tag}^{{commit}}").decode().strip()
     tracked = git("ls-tree", "-r", "--name-only", commit).decode().splitlines()
     files = {}
 
@@ -77,7 +78,7 @@ def main():
         assert set(archive.namelist()) == {prefix + name for name in files}
         for name, data in files.items():
             assert archive.read(prefix + name) == data
-    print(f"Tag {version}: {commit}")
+    print(f"Tag {tag}: {commit}")
     print(f"Verified {len(files)} files: {destination}")
     print(f"SHA256: {hashlib.sha256(destination.read_bytes()).hexdigest()}")
 
