@@ -210,7 +210,7 @@ T.describe("Custom affix definitions and effects", function()
     _G.IsMounted=function() return true end
     _G.C_MountJournal={GetMountIDs=function() return {1} end,
       GetMountInfoByID=function() return "Cheval",1,1,true end}
-    ns.Mounts.Sync(); ns.Mounts.SetPetLink(true)
+    ns.Mounts.Sync(); T.assertTrue(ns.Mounts.ToggleRoleplay()); ns.Mounts.SetPetLink(true)
     local key=create(definition(nil,1),true); toggle(key,true)
     T.assertEq(ns.Mounts.GetActive().armor,5)
     Core.NextTurn(); T.assertEq(ns.Mounts.GetActive().armor,0)

@@ -116,8 +116,10 @@ local function updateWindowTitle()
   if not UI or not UI.title or not UI.title.SetText then return end
   if UI.TAB_IDS and UI.activeTab and UI.activeTab >= UI.TAB_IDS.PET_MAIN then
     local mountTab = UI.TAB_IDS and UI.activeTab == UI.TAB_IDS.MOUNTS
-    local pet = mountTab and ns.Mounts.GetSelected() or (Core and Core.state and Core.state.pet)
-    UI.title:SetText(pet and (mountTab or pet.enabled) and pet.name or "Familier")
+    local pet
+    if mountTab then pet = ns.Mounts.GetSelected()
+    else pet = Core and Core.state and Core.state.pet end
+    UI.title:SetText(pet and (mountTab or pet.enabled) and pet.name or (mountTab and "Montures" or "Familier"))
     return
   end
   local profileName = getTRP3ProfileName()
@@ -1760,8 +1762,10 @@ function ns.UI_Init()
     if activeSection == 2 then
       -- Familiar section: show pet HP on the main bar.
       local mountTab = UI.activeTab == TAB_IDS.MOUNTS
-      local pet = mountTab and ns.Mounts.GetSelected() or (type(s.pet) == "table" and s.pet or {})
-      local petEnabled = mountTab or not not pet.enabled
+      local pet
+      if mountTab then pet = ns.Mounts.GetSelected()
+      else pet = type(s.pet) == "table" and s.pet or {} end
+      local petEnabled = pet and (mountTab or pet.enabled)
       if UI.updateSidebarEmblem then UI.updateSidebarEmblem(nil, true) end
       if UI.plaqueSub then UI.plaqueSub:SetText(mountTab and "Monture" or "Familier") end
       if petEnabled then
@@ -1787,9 +1791,9 @@ function ns.UI_Init()
           capText:SetText(string.format("Plafond de soins : %d%%", roundPct(petCap)))
         end
       else
-        if UI.title then UI.title:SetText("Familier") end
+        if UI.title then UI.title:SetText(mountTab and "Montures" or "Familier") end
         hpBar:SetValue(0)
-        hpText:SetText("Aucun familier actif")
+        hpText:SetText(mountTab and "Aucune fiche sélectionnée" or "Aucun familier actif")
         Shared.UpdateHpShieldOverlays(UI.hpBlockOverlay, UI.hpMagicBlockOverlay, hpBar, 0, 1, 0, 0)
         UI.hpMarkerCache.baseMaxHp = 0
         UI.hpMarkerCache.effMaxHp  = 1
