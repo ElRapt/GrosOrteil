@@ -112,13 +112,15 @@ les définitions personnalisées.
 ## Blessures RP (intégration de FleshWound)
 
 Dans `/go` → **Personnage** → **Blessures**, sélectionnez une zone de la
-silhouette pour tenir le carnet du personnage : description, gravité et états.
+silhouette pour choisir la zone. La palette colorée règle la gravité et les
+icônes de bandage, fracture, saignement, etc. activent les états à afficher.
 Le carnet reste local à ce personnage. Il ne modifie ni les PV, ni les
 blessures de combat, ni les affixes, et n'est pas envoyé aux autres joueurs.
 
 Le bouton à l'icône de bandage, à côté de l'œil, ouvre une fenêtre
 FleshWound distincte en lecture seule. La silhouette permet de filtrer par
-zone ; cliquez sur une note pour lire sa description complète.
+zone ; les couleurs et les icônes identifient les blessures. Cliquez sur une
+note pour lire sa description complète et survolez un état pour voir son nom.
 
 La silhouette vient de [FleshWound](https://github.com/ElRapt/FleshWound),
 sous licence Apache 2.0 ; voir les crédits dans `Textures/`.

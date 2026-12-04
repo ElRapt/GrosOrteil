@@ -18,13 +18,71 @@ local STATUS = {
   bandaged = "Bandée", bleeding = "Saignement", broken_bone = "Fracture",
   burn = "Brûlure", scarred = "Cicatrice", poisoned = "Empoisonnée", infected = "Infectée",
 }
+-- Native icons from the original FleshWound palette; no font glyphs or assets to ship.
+local STATUS_ICONS = {
+  bandaged = "INV_Misc_Bandage_01", bleeding = "Spell_Druid_Bloodythrash",
+  broken_bone = "INV_Misc_Bone_01", burn = "Spell_Fire_Immolation",
+  scarred = "Spell_Misc_Petheal", poisoned = "Ability_Rogue_Deviouspoisons",
+  infected = "Ability_Druid_Infectedwound",
+}
+local LEVEL_LABEL = { none = "0", unknown = "?", benign = "1", moderate = "2",
+  severe = "3", critical = "4", deadly = "5" }
+local function tintFor(severity)
+  return { severity[2], severity[3], severity[4] }
+end
+local function setStatusIcon(texture, token)
+  local icon = STATUS_ICONS[token]
+  texture:SetTexture(icon and ("Interface\\Icons\\" .. icon) or nil)
+  texture:SetShown(icon ~= nil)
+end
+local function statusTooltip(self, label, subtitle)
+  GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:ClearLines()
+  GameTooltip:AddLine(label)
+  if subtitle then GameTooltip:AddLine(subtitle, 1, 1, 1, true) end
+  GameTooltip:Show()
+end
+local function visualRow(row, width)
+  row._fs:ClearAllPoints()
+  row._fs:SetPoint("LEFT", row, "LEFT", 12, 0)
+  row._fs:SetJustifyH("LEFT")
+  row._fs:SetWidth(width - 91); row._fs:SetMaxLines(1)
+  row.severityBar = row:CreateTexture(nil, "ARTWORK")
+  row.severityBar:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -3)
+  row.severityBar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 2, 3)
+  row.severityBar:SetWidth(3)
+  row.statusIcons = {}
+  for i = 1, 3 do
+    local icon = row:CreateTexture(nil, "OVERLAY")
+    icon:SetSize(15, 15); icon:SetTexCoord(.07, .93, .07, .93)
+    icon:SetPoint("LEFT", row, "RIGHT", -78 + (i - 1) * 18, 0)
+    icon:Hide()
+    row.statusIcons[i] = icon
+  end
+  row.extraStatuses = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.extraStatuses:SetPoint("RIGHT", row, "RIGHT", -5, 0)
+end
+local function paintVisualRow(row, entry, width)
+  local severity = SEVERITY[entry.severity] or SEVERITY.unknown
+  row.severityBar:SetColorTexture(severity[2], severity[3], severity[4], 1)
+  local n = 0
+  for _, token in ipairs(entry.statuses) do
+    if STATUS_ICONS[token] then
+      n = n + 1
+      if n <= #row.statusIcons then setStatusIcon(row.statusIcons[n], token) end
+    end
+  end
+  for i = n + 1, #row.statusIcons do row.statusIcons[i]:Hide() end
+  row.extraStatuses:SetText(n > 3 and ("+" .. (n - 3)) or "")
+  -- Keep the note out of the badge strip; use the full row when there are no badges.
+  row._fs:SetWidth(n > 0 and width - 94 or width - 18)
+end
 local TGA = "Interface\\AddOns\\GrosOrteil\\Textures\\FleshWoundBody.tga"
 local ROWS = 4
 
 function ns.UI_BuildWoundsTab(ctx)
   local W, Theme, C = ns.Wounds, ns.Theme, ctx.C
   local page, button = ctx.page, ctx.mkButton
-  local ui = { regions = {}, rows = {}, statuses = {} }
+  local ui = { regions = {}, rows = {}, statuses = {}, severities = {} }
   ns.UI.wounds = ui
   local severityRank = {}
   for i, key in ipairs(W.SEVERITIES) do severityRank[key] = i end
@@ -116,7 +174,8 @@ function ns.UI_BuildWoundsTab(ctx)
   ui.empty = label(list, "", 10, -97, 233, C.TEXT_DIM)
   ui.add = button(list, "+ Ajouter une note", 235, 27, 10, -34)
   for i = 1, ROWS do
-    local row = compact(button(list, "", 235, 28, 10, -70 - (i - 1) * 32), 235)
+    local row = button(list, "", 235, 28, 10, -70 - (i - 1) * 32)
+    visualRow(row, 235)
     ui.rows[i] = row
   end
   ui.previous = button(list, "<", 44, 24, 10, -203)
@@ -131,25 +190,56 @@ function ns.UI_BuildWoundsTab(ctx)
     Theme.BindColor(ui.feedback, "SetTextColor", failure and C.DANGER or C.TEXT_DIM, 1)
   end
 
-  label(editor, "Zone : cliquer sur la silhouette pour la changer", 10, -9, 235, C.TEXT_DIM)
-  ui.editTitle = label(editor, "", 10, -25, 235, C.TEXT_TITLE)
-  ui.severity = compact(button(editor, "", 235, 25, 10, -43), 235)
-  label(editor, "États (facultatifs)", 10, -74, 235, C.TEXT_DIM)
+  ui.editTitle = label(editor, "", 10, -10, 235, C.TEXT_TITLE)
+  ui.severityTitle = label(editor, "", 10, -30, 235, C.TEXT_DIM)
+  for i, key in ipairs(W.SEVERITIES) do
+    local token, descriptor = key, SEVERITY[key]
+    local b = button(editor, LEVEL_LABEL[token], 29, 27, 10 + (i - 1) * 34, -47)
+    b.swatch = b:CreateTexture(nil, "ARTWORK")
+    b.swatch:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 2, 2)
+    b.swatch:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    b.swatch:SetHeight(3)
+    b.swatch:SetColorTexture(descriptor[2], descriptor[3], descriptor[4], 1)
+    b.tint = { r = descriptor[2], g = descriptor[3], b = descriptor[4] }
+    b:SetScript("OnClick", function()
+      if draft and not pendingDelete then draft.severity = token; refresh() end
+    end)
+    b:HookScript("OnEnter", function(self)
+      statusTooltip(self, descriptor[1], "Choisir cette gravité")
+    end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    ui.severities[token] = b
+  end
+  ui.statusTitle = label(editor, "États", 10, -82, 235, C.TEXT_DIM)
   local statusIndex = 0
+  local selectedIconTint = {r = .46, g = .70, b = .87}
   for _, key in ipairs(W.STATUSES) do
     if key ~= "none" then
       local token = key
-      local b = compact(button(editor, STATUS[token], 115, 19, 10 + (statusIndex % 2) * 120,
-        -88 - math.floor(statusIndex / 2) * 21), 115)
-      ui.statuses[token] = b
-      b:SetScript("OnClick", function()
-        if not draft then return end
-        draft.statuses[token] = not draft.statuses[token]; pendingDelete = false; refresh()
+      local b = button(editor, "", 29, 29, 10 + statusIndex * 34, -98)
+      b.icon = b:CreateTexture(nil, "ARTWORK")
+      b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3)
+      b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+      b.icon:SetTexCoord(.07, .93, .07, .93)
+      setStatusIcon(b.icon, token)
+      b.indicator = b:CreateTexture(nil, "OVERLAY")
+      b.indicator:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 3, 3)
+      b.indicator:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+      b.indicator:SetHeight(3); b.indicator:SetColorTexture(.55, .82, 1, 1)
+      b:HookScript("OnEnter", function(self)
+        statusTooltip(self, STATUS[token], self.selected and "Cliquer pour retirer" or "Cliquer pour ajouter")
       end)
+      b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+      b:SetScript("OnClick", function()
+        if not draft or pendingDelete then return end
+        draft.statuses[token] = not draft.statuses[token]; refresh()
+      end)
+      ui.statuses[token] = b
       statusIndex = statusIndex + 1
     end
   end
-  local noteWrap = panel(editor, 10, -173, 235, 47)
+  label(editor, "Description", 10, -136, 235, C.TEXT_DIM)
+  local noteWrap = panel(editor, 10, -152, 235, 73)
   local noteScroll = CreateFrame("ScrollFrame", nil, noteWrap, "UIPanelScrollFrameTemplate")
   noteScroll:SetPoint("TOPLEFT", noteWrap, "TOPLEFT", 5, -4)
   noteScroll:SetPoint("BOTTOMRIGHT", noteWrap, "BOTTOMRIGHT", -23, 4)
@@ -215,24 +305,6 @@ function ns.UI_BuildWoundsTab(ctx)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end
 
-  ui.severity:SetScript("OnClick", function(self)
-    if not draft then return end
-    local session = draft
-    local function choose(key)
-      if draft ~= session then return end
-      draft.severity = key; pendingDelete = false; refresh()
-    end
-    if MenuUtil and MenuUtil.CreateContextMenu then
-      MenuUtil.CreateContextMenu(self, function(_, menu)
-        for _, key in ipairs(W.SEVERITIES) do
-          local choice = key
-          menu:CreateButton(SEVERITY[choice][1], function() choose(choice) end)
-        end
-      end)
-    else
-      choose(W.SEVERITIES[(severityRank[draft.severity] or 0) % #W.SEVERITIES + 1])
-    end
-  end)
   local function closeDraft(text)
     draft, pendingDelete = nil, false
     note:ClearFocus(); note:SetText("")
@@ -294,12 +366,25 @@ function ns.UI_BuildWoundsTab(ctx)
     if draft then
       list:Hide(); editor:Show()
       ui.editTitle:SetText(REGIONS[draft.region][1] .. (draft.id and " - Modifier la note" or " - Nouvelle note"))
-      ui.severity:SetText("Gravité : " .. (SEVERITY[draft.severity] or SEVERITY.unknown)[1])
-      for token, status in pairs(ui.statuses) do
-        local active = draft.statuses[token]
-        status:SetText((active and "+ " or "") .. STATUS[token])
-        Theme.SetButtonSelected(status, active and {r = .46, g = .70, b = .87} or false)
+      local severity = SEVERITY[draft.severity] or SEVERITY.unknown
+      ui.severityTitle:SetText("Gravité : " .. severity[1])
+      Theme.BindColor(ui.severityTitle, "SetTextColor", tintFor(severity), 1)
+      for token, choice in pairs(ui.severities) do
+        Theme.SetButtonSelected(choice, token == draft.severity and choice.tint or false)
+        ctx.setButtonEnabled(choice, not pendingDelete)
       end
+      local count = 0
+      for token, status in pairs(ui.statuses) do
+        local active = draft.statuses[token] == true
+        status.selected = active
+        status.icon:SetDesaturated(not active)
+        status.icon:SetAlpha(active and 1 or .63)
+        status.indicator:SetShown(active)
+        Theme.SetButtonSelected(status, active and selectedIconTint or false)
+        ctx.setButtonEnabled(status, not pendingDelete)
+        if active then count = count + 1 end
+      end
+      ui.statusTitle:SetText(count > 0 and ("États : " .. count) or "États")
       ui.save:SetShown(not pendingDelete); ui.cancel:SetShown(not pendingDelete)
       ui.delete:SetShown(not pendingDelete and draft.id ~= nil)
       ui.deleteConfirm:SetShown(pendingDelete); ui.deleteCancel:SetShown(pendingDelete)
@@ -312,9 +397,9 @@ function ns.UI_BuildWoundsTab(ctx)
         local entry = visible[offset + i - 1]
         row.entry = entry
         if entry then
-          local styling = SEVERITY[entry.severity] or SEVERITY.unknown
-          row:SetText((filter and styling[1] or (REGIONS[entry.region][1] .. " - " .. styling[1]))
-            .. (entry.text ~= "" and (" - " .. quietText(entry.text)) or ""))
+          local zone = filter and "" or (REGIONS[entry.region][1] .. " - ")
+          row:SetText(zone .. quietText(entry.text))
+          paintVisualRow(row, entry, 235)
           row:Show()
         else row:Hide() end
       end
@@ -416,7 +501,7 @@ local function buildPopup(ctx)
       ui.detailScroll:SetVerticalScroll(0)
       ui.refresh()
     end)
-    row._fs:SetWidth(244); row._fs:SetMaxLines(1)
+    visualRow(row, 257)
     ui.rows[i] = row
   end
   ui.previous = mkButton(list, "<", 44, 23, 156, -267, function()
@@ -428,9 +513,22 @@ local function buildPopup(ctx)
   ui.range = label(list, "", 205, -272, 159, C.TEXT_DIM); ui.range:SetJustifyH("CENTER")
 
   local detail = CreateFrame("Frame", nil, win); detail:SetAllPoints(win); detail:Hide()
+  ui.detailStatuses = {}
+  for i = 1, 7 do
+    local badge = CreateFrame("Frame", nil, detail)
+    badge:SetSize(23, 23)
+    badge:SetPoint("TOPLEFT", detail, "TOPLEFT", 156 + (i - 1) * 29, -93)
+    badge:EnableMouse(true)
+    badge.icon = badge:CreateTexture(nil, "ARTWORK")
+    badge.icon:SetAllPoints(badge); badge.icon:SetTexCoord(.07, .93, .07, .93)
+    badge:SetScript("OnEnter", function(self)
+      if self.token then statusTooltip(self, STATUS[self.token]) end
+    end)
+    badge:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ui.detailStatuses[i] = badge
+  end
   local scroll = CreateFrame("ScrollFrame", nil, detail, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", detail, "TOPLEFT", 156, -105)
-  scroll:SetSize(233, 167)
+  scroll:SetSize(233, 151)
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(233, 167); scroll:SetScrollChild(child)
   ui.detailScroll = scroll
@@ -463,12 +561,19 @@ local function buildPopup(ctx)
       list:Hide(); detail:Show()
       local severity = SEVERITY[active.severity] or SEVERITY.unknown
       ui.title:SetText(REGIONS[active.region][1] .. " - " .. severity[1])
+      Theme.BindColor(ui.title, "SetTextColor", tintFor(severity), 1)
       local statuses = {}
       for _, token in ipairs(active.statuses) do
-        if STATUS[token] then statuses[#statuses + 1] = STATUS[token] end
+        if STATUS_ICONS[token] then statuses[#statuses + 1] = token end
       end
-      local intro = #statuses > 0 and ("Etats : " .. table.concat(statuses, ", ") .. "\n\n") or ""
-      ui.detailText:SetText(intro .. plain(active.text))
+      for i, badge in ipairs(ui.detailStatuses) do
+        badge.token = statuses[i]
+        setStatusIcon(badge.icon, badge.token)
+        badge:SetShown(badge.token ~= nil)
+      end
+      scroll:ClearAllPoints()
+      scroll:SetPoint("TOPLEFT", detail, "TOPLEFT", 156, #statuses > 0 and -123 or -97)
+      ui.detailText:SetText(plain(active.text))
       local textHeight = ui.detailText.GetStringHeight and ui.detailText:GetStringHeight() or 0
       child:SetHeight(math.max(167, textHeight + 4))
       return
@@ -476,6 +581,7 @@ local function buildPopup(ctx)
     selected = nil
     detail:Hide(); list:Show()
     ui.title:SetText(filter and REGIONS[filter][1] or "Toutes les zones")
+    Theme.BindColor(ui.title, "SetTextColor", C.TEXT_TITLE, 1)
     local last = math.floor(math.max(0, #visible - 1) / POPUP_ROWS) * POPUP_ROWS + 1
     offset = math.min(offset, last)
     for i, row in ipairs(ui.rows) do
@@ -484,6 +590,7 @@ local function buildPopup(ctx)
       if entry then
         local region = filter and "" or (REGIONS[entry.region][1] .. " - ")
         row:SetText(region .. plain(entry.text:gsub("[\r\n]+", " ")))
+        paintVisualRow(row, entry, 257)
       end
       row:SetShown(entry ~= nil)
     end
