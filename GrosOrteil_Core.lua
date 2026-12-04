@@ -206,8 +206,19 @@ local function deepCopyTable(value, seen)
   return out
 end
 
+-- History entries are read-only once pushed. Copy the bounded list, not the
+-- entries, so restoring a snapshot keeps the exact ordering and 60-entry cap.
+local function copyHistory(history)
+  local copy = {}
+  if type(history) == "table" then
+    for i = 1, #history do copy[i] = history[i] end
+  end
+  return copy
+end
+
 local function deepCopyState(s)
   local c = copyKeys(s, SNAPSHOT_SCALARS)
+  c.history = copyHistory(s.history)
   c.affixes, c.affixApplied, c.affixTurns = copyAffixTables(s)
   c.customAffixes = deepCopyTable(s.customAffixes)
   local ms = s.magicShield
@@ -263,6 +274,7 @@ local function restoreSnapshot(snap)
   s.affixApplied = affixApplied or {}
   s.affixTurns   = affixTurns   or {}
   s.customAffixes = deepCopyTable(snap.customAffixes) or {}
+  s.history = copyHistory(snap.history)
   s.wounds.hit25 = snap.wounds.hit25
   s.wounds.hit10 = snap.wounds.hit10
   if snap.meter then
@@ -307,6 +319,8 @@ function Core.Undo()
   redoStack[#redoStack + 1] = deepCopyState(Core.state)
   local snap = table.remove(undoStack)
   restoreSnapshot(snap)
+  -- Undo/redo is a transaction boundary even if edited again this frame.
+  undoCoalesce = false
   prevSnapshot = deepCopyState(Core.state)
   notify()
 end
@@ -316,6 +330,8 @@ function Core.Redo()
   undoStack[#undoStack + 1] = deepCopyState(Core.state)
   local snap = table.remove(redoStack)
   restoreSnapshot(snap)
+  -- Undo/redo is a transaction boundary even if edited again this frame.
+  undoCoalesce = false
   prevSnapshot = deepCopyState(Core.state)
   notify()
 end
@@ -744,7 +760,13 @@ function Core.ClearHistory()
   else
     s.history = {}
   end
-  bump(); notify()
+  -- Clearing the log is permanent, not a gameplay edit. Keep existing
+  -- undo/redo states, but do not let either stack bring back cleared entries.
+  for _, snap in ipairs(undoStack) do snap.history = nil end
+  for _, snap in ipairs(redoStack) do snap.history = nil end
+  s.rev = (s.rev or 0) + 1
+  prevSnapshot = deepCopyState(s)
+  notify()
 end
 
 function Core.SetClassKey(classKey)
