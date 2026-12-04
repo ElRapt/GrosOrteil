@@ -50,24 +50,31 @@ Voir [les tests et la vérification en jeu](tests/README.md).
   bouton de régénération pour recevoir le soin ; **Tour suivant** fait seulement
   avancer les effets à durée limitée. Les anciens bonus Cambuse actifs sont mis à jour au chargement.
 
-Dans `/go` → **Familier** → **Montures**, invoquez une monture dans WoW pour
-créer sa fiche. Chaque monture du journal conserve son nom, ses PV, son armure
-et son esquive. **Précédente / Suivante** parcourent les fiches déjà créées ;
-**Actuelle** revient à la monture sortie. Une fiche générique couvre les
-montures que le journal ne peut pas identifier.
+Dans `/go` → **Familier** → **Montures**, invoquez une monture du journal de
+WoW et cliquez sur **Activer en RP** pour créer ou activer sa fiche. Monter
+uniquement pour se déplacer ne crée ni n'affiche de fiche RP. Le choix reste
+enregistré par monture et par personnage ; **Désactiver en RP** désactive le
+profil sans perdre ses valeurs. Les anciennes fiches sont conservées mais ne
+sont pas activées d'office. **Précédente / Suivante** parcourent les fiches
+existantes ; **Actuelle** revient à la monture sortie. Si WoW ne permet pas
+d'identifier la monture, elle reste HRP. Une ancienne fiche générique peut
+être consultée mais ne peut pas être activée faute d'identifiant de monture.
 
 **Utiliser mon familier** partage les statistiques et les PV du familier :
 les dégâts et soins appliqués depuis l'une des deux fiches affectent le même
-compagnon. Désactiver ce lien retrouve les valeurs propres à la monture.
+compagnon. Le champ **Nom du familier partagé** renomme le familier, pas la
+fiche indépendante de la monture. Désactiver ce lien retrouve les valeurs
+propres à la monture.
 Les actions, les restaurations du pied de fenêtre et l'annulation fonctionnent
 sur la fiche affichée. Les événements des montures figurent dans l'historique
 **Familier**, identifiés par `[Monture]` lorsqu'elles sont indépendantes.
 
-Tant que WoW indique que le personnage est en selle, son esquive effective est
-nulle. Sa valeur de base est conservée et redevient disponible à pied. La monture
-garde sa propre esquive ; les dégâts du cavalier ne lui sont pas transférés.
+L'esquive effective du cavalier est nulle uniquement s'il est en selle sur
+une monture activée en RP. À pied ou sur une monture HRP, son esquive est
+inchangée. La monture garde sa propre esquive ; les dégâts du cavalier ne
+lui sont pas transférés.
 
-Au survol d'un cavalier utilisant cette version, les PV, l'armure et l'esquive de
+Au survol d'un cavalier sur une monture activée en RP, les PV, l'armure et l'esquive de
 sa monture apparaissent au-dessus de son profil de monture TRP3, s'il existe.
 Les barres du cavalier restent visibles à côté du profil du personnage pour
 éviter le chevauchement. Sans profil de monture, les statistiques s'empilent

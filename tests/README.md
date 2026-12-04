@@ -237,10 +237,15 @@ In WoW, with two updated clients:
 
 - Load a save with active old Cambuse bonuses. Verify +25 HP, +10 dodge and +2
   regeneration, then toggle off/on and reload to check no bonus accumulates.
-- Summon two different mounts and edit their sheets; dismount, remount and reload.
-  Verify their HP/armor/dodge persist independently. Test a mount with no journal
-  entry and login while already mounted. Confirm rider dodge is zero in saddle,
-  including true damage, and returns on dismount; mount dodge still works.
+- Summon a travel mount without enabling it. Check no sheet is created, nothing
+  is shown to peers, and normal dodge works. Activate two journal mounts in RP
+  explicitly, edit their sheets, then dismount, remount and reload. Check the
+  stats and per-mount opt-in persist. Disable RP and check stats are kept and
+  normal dodge returns while still riding.
+- Switch from a recognized RP mount to an HRP mount, including one with no
+  journal entry; test login while already mounted. Confirm rider dodge is zero
+  only on an opted-in mount (including true damage); mount dodge still works.
+  Old sheets remain accessible but do not become active until opted in.
 - Toggle the pet link, damage/heal from both sheets, undo/redo, then unlink. Verify
   a single health pool while linked and restoration of the separate mount sheet.
 - Hover the mounted rider with and without a TRP mount profile. Check the mount
