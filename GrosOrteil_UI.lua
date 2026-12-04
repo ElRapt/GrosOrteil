@@ -228,7 +228,7 @@ local function mkButton(parent, text, w, h, x, y, onClick)
   end)
 
   if onClick then b:SetScript("OnClick", function() onClick() end) end
-  Theme.StyleButton(b, nil, w <= 32 and h <= 24)
+  Theme.StyleButton(b)
   return b
 end
 

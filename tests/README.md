@@ -293,10 +293,11 @@ In WoW:
   that another addon's picker is not closed. Offline tests do not render WoW
   fonts/menus or certify the live client; this remains an in-game check.
 
-## Compact button outlines (live client)
+## Flat button outlines (live client)
 
 In the character sheet with flat borders, scroll slowly past the Chance and
-resource `-` / `+` buttons. Check several UI scales and the default 1-unit
+resource `-` / `+` buttons, then check the wide Cambuse and elixir buttons
+as well as the Bordures and Fond chips in Thèmes. Check several UI scales and the default 1-unit
 border. All four edges should remain continuous while a button is fully
 visible; a button crossing the scroll viewport must remain clipped normally.
 Compare with the wider `+ Portées` button, and check hover and clicks. Switch

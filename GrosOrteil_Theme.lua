@@ -139,6 +139,11 @@ function Theme.BindColor(region, method, rgb, alpha)
   if not value then value = {}; entry[method] = value end
   value.rgb, value.alpha = rgb, alpha
   region[method](region, rgb[1], rgb[2], rgb[3], alpha or rgb[4] or 1)
+  -- Button-specific callers can bind a custom border directly, e.g. a
+  -- stabilization state. Keep the explicit flat edges in the same palette.
+  if method == "SetBackdropBorderColor" and region._goFlatEdges then
+    for _, edge in pairs(region._goFlatEdges) do Theme.BindColor(edge, "SetColorTexture", rgb, alpha) end
+  end
 end
 
 function Theme.BindBackdrop(frame)
@@ -493,14 +498,14 @@ function Theme.AddHover(button)
 end
 
 -- Flat backdrop edges are tiled and pixel-snapped separately. Thin edges
--- can disappear at fractional translations in a ScrollFrame. Draw compact
+-- can disappear at fractional translations in a ScrollFrame. Draw styled-button
 -- flat outlines as four filled strips, still owned and clipped by the button.
-local function sizeCompactOutline(button)
+local function sizeFlatOutline(button)
   local scale = button:GetEffectiveScale()
   local pixel = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and scale > 0
     and PixelUtil.GetPixelToUIUnitFactor() / scale or 1
   local t = math.min(math.max(style.borderSize, pixel), button:GetWidth() / 2, button:GetHeight() / 2)
-  local edges = button._goCompactEdges
+  local edges = button._goFlatEdges
   edges.top:SetHeight(t); edges.bottom:SetHeight(t)
   for _, side in ipairs({"left", "right"}) do
     local edge = edges[side]
@@ -512,24 +517,24 @@ local function sizeCompactOutline(button)
   end
 end
 
-local function applyCompactOutline(button)
+local function applyFlatOutline(button)
   local flat = style.border == "flat"
   if flat then
     -- Reuse a backdrop only while its insets remain current.
     local backdrop = Theme.Backdrop
-    if button._goCompactBasis ~= backdrop then
-      button._goCompactBasis = backdrop
-      button._goCompactBackdrop = {bgFile = backdrop.bgFile, insets = backdrop.insets}
+    if button._goFlatBasis ~= backdrop then
+      button._goFlatBasis = backdrop
+      button._goFlatBackdrop = {bgFile = backdrop.bgFile, insets = backdrop.insets}
     end
-    button:SetBackdrop(button._goCompactBackdrop)
-    sizeCompactOutline(button)
+    button:SetBackdrop(button._goFlatBackdrop)
+    sizeFlatOutline(button)
   else
     button:SetBackdrop(Theme.Backdrop)
   end
-  for _, edge in pairs(button._goCompactEdges) do edge:SetShown(flat) end
+  for _, edge in pairs(button._goFlatEdges) do edge:SetShown(flat) end
 end
 
-local function buildCompactOutline(button)
+local function buildFlatOutline(button)
   local edges = {}
   for _, side in ipairs({"top", "bottom", "left", "right"}) do
     local edge = button:CreateTexture(nil, "BORDER")
@@ -539,21 +544,14 @@ local function buildCompactOutline(button)
   end
   edges.top:SetPoint("TOPLEFT", button); edges.top:SetPoint("TOPRIGHT", button)
   edges.bottom:SetPoint("BOTTOMLEFT", button); edges.bottom:SetPoint("BOTTOMRIGHT", button)
-  button._goCompactEdges = edges
+  button._goFlatEdges = edges
   local function resize(self)
-    if style.border == "flat" then sizeCompactOutline(self) end
+    if style.border == "flat" then sizeFlatOutline(self) end
   end
   button:HookScript("OnSizeChanged", resize)
   button:HookScript("OnShow", resize)
-  surfaces[button] = "compactButton"
-  applyCompactOutline(button)
-end
-
-local function buttonBorderColor(button, rgb, alpha)
-  Theme.BindColor(button, "SetBackdropBorderColor", rgb, alpha)
-  if button._goCompactEdges then
-    for _, edge in pairs(button._goCompactEdges) do color(edge, rgb, alpha) end
-  end
+  surfaces[button] = "styledButton"
+  applyFlatOutline(button)
 end
 
 local function buttonColors(button)
@@ -565,25 +563,24 @@ local function buttonColors(button)
   if label then Theme.BindColor(label, "SetTextColor", text, 1) end
   if selection then
     Theme.BindColor(button, "SetBackdropColor", {selection.r * 0.35, selection.g * 0.35, selection.b * 0.35}, 0.95)
-    buttonBorderColor(button, {selection.r, selection.g, selection.b}, 1)
+    Theme.BindColor(button, "SetBackdropBorderColor", {selection.r, selection.g, selection.b}, 1)
   elseif selection == false then
     Theme.BindColor(button, "SetBackdropColor", C.BROWN_DARK, 0.90)
-    buttonBorderColor(button, C.GOLD_MUTED, 0.80)
+    Theme.BindColor(button, "SetBackdropBorderColor", C.GOLD_MUTED, 0.80)
   elseif not enabled then
     Theme.BindColor(button, "SetBackdropColor", C.BROWN_DEEP, 0.65)
-    buttonBorderColor(button, C.GOLD_MUTED, 0.35)
+    Theme.BindColor(button, "SetBackdropBorderColor", C.GOLD_MUTED, 0.35)
   else
-    Theme.BindColor(button, "SetBackdropColor", C.NOTE_BG)
-    buttonBorderColor(button, C.BORDER)
-    if role then buttonBorderColor(button, rgb, 0.65) end
+    noteColors(button)
+    if role then Theme.BindColor(button, "SetBackdropBorderColor", rgb, 0.65) end
   end
 end
 
-function Theme.StyleButton(button, role, compact)
+function Theme.StyleButton(button, role)
   button._goRole = role
   if not rawget(button, "_goStyled") then
     button._goStyled = true
-    if compact then buildCompactOutline(button) else Theme.BindBackdrop(button) end
+    buildFlatOutline(button)
     local enable, disable = button.Enable, button.Disable
     function button:Enable()
       if self:IsEnabled() then return end
@@ -678,7 +675,7 @@ apply = function()
       if rawget(frame, "_goRails") then Theme.ApplyBoardRails(frame) end
     elseif skin == "plaque" then plaqueSkin(frame)
     elseif skin == "bar" then frame:SetStatusBarTexture(Theme.Textures.STATUSBAR)
-    elseif skin == "compactButton" then applyCompactOutline(frame)
+    elseif skin == "styledButton" then applyFlatOutline(frame)
     else frame:SetBackdrop(Theme.Backdrop) end
   end
   for region, entry in pairs(colors) do
@@ -696,7 +693,7 @@ events:SetScript("OnEvent", function(_, event)
     apply()
   elseif style.border == "flat" then
     for frame, skin in pairs(surfaces) do
-      if skin == "compactButton" then sizeCompactOutline(frame) end
+      if skin == "styledButton" then sizeFlatOutline(frame) end
     end
   end
 end)
