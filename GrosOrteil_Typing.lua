@@ -61,7 +61,7 @@ end
 
 function Typing.IsEnabled()
   local settings = ns.GetDB().settings
-  return not settings or settings.typingIndicators ~= false
+  return settings and settings.typingIndicators == true or false
 end
 
 local function usable(value)

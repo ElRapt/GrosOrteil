@@ -4,7 +4,8 @@
 
 Le bouton **Saisie** du pied de la fenêtre `/go` active ou désactive ensemble
 l'envoi et l'affichage des indicateurs. Le choix est enregistré par personnage ;
-la fonctionnalité est activée par défaut. Les deux joueurs doivent utiliser une
+la fonctionnalité est désactivée tant que le personnage ne l’a pas activée.
+Les choix déjà enregistrés restent inchangés. Les deux joueurs doivent utiliser une
 version de GrosOrteil qui la prend en charge.
 
 - Une petite bulle fixe, de la couleur du canal, apparaît au-dessus des plaques
