@@ -461,7 +461,6 @@ local function buildPopup(ctx)
   win:SetBackdrop({ bgFile = ctx.TEX.FLAT, edgeFile = ctx.TEX.FLAT, edgeSize = 1 })
   Theme.ApplyNoteSkin(win, .98)
   local ui = { frame = win, regions = {}, rows = {} }
-  win:SetScript("OnHide", function() ui.source = nil end)
   local filter, offset, selected = nil, 1, nil
 
   local function label(parent, text, x, y, width, color)
@@ -572,7 +571,7 @@ local function buildPopup(ctx)
     end
     local player = UnitName and UnitName("player")
     local name = not ctx.Shared.IsSecret(player) and type(player) == "string" and plain(player) or "Mon profil"
-    ui.owner:SetText(name .. (ui.source == "target" and " - Aperçu au ciblage" or " - Lecture seule"))
+    ui.owner:SetText(name .. " - Lecture seule")
     for id, hot in ipairs(ui.regions) do
       local severity, count = SEVERITY[W.SEVERITIES[ranks[id]]], counts[id]
       local color = id == filter and C.GOLD_BRIGHT
@@ -625,15 +624,9 @@ local function buildPopup(ctx)
     ctx.setButtonEnabled(ui.next, offset < last)
   end
 
-  function ui.open(source)
-    ui.source = source
+  function ui.open(anchor)
     win:ClearAllPoints()
-    if source == "target" then
-      -- To the left of the existing combat profile when both windows are visible.
-      win:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -410, 220)
-    else
-      win:SetPoint("TOPLEFT", ns.UI.frame, "TOPRIGHT", 8, 0)
-    end
+    win:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", -10, 0)
     filter, offset, selected = nil, 1, nil
     ui.refresh(); win:Show()
   end
@@ -641,27 +634,18 @@ local function buildPopup(ctx)
   return ui
 end
 
-function Popup.Toggle(ctx)
-  view = view or buildPopup(ctx)
-  if view.frame:IsShown() then view.frame:Hide() else view.open("manual") end
-end
-
 function Popup.BindTargetPreview(ctx)
   targetContext = ctx
 end
 
--- Same trigger as a remote combat profile, but only the local journal is read.
--- Never treat another player with a matching name as a local target.
-function Popup.OnTargetChanged(enabled)
-  local ctx = targetContext
-  if not ctx then return end
-  local isSelf = enabled and UnitIsUnit and UnitIsUnit("target", "player")
-  if ctx.Shared.IsSecret(isSelf) or isSelf ~= true then
-    if view and view.frame:IsShown() and view.source == "target" then view.frame:Hide() end
-    return
-  end
-  view = view or buildPopup(ctx)
-  if not view.frame:IsShown() then view.open("target") end
+function Popup.ToggleForTarget(anchor)
+  if not targetContext or not anchor:IsShown() then return end
+  view = view or buildPopup(targetContext)
+  if view.frame:IsShown() then view.frame:Hide() else view.open(anchor) end
+end
+
+function Popup.Close()
+  if view then view.frame:Hide() end
 end
 
 function Popup.Refresh()

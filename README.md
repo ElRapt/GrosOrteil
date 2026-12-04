@@ -119,14 +119,12 @@ Les anciennes notes gardent leur texte intégral et dérivent un titre de la pre
 Le carnet reste local à ce personnage. Il ne modifie ni les PV, ni les
 blessures de combat, ni les affixes, et n'est pas envoyé aux autres joueurs.
 
-Le bouton à l'icône de bandage, à côté de l'œil, ouvre une fenêtre
-FleshWound distincte en lecture seule. La silhouette permet de filtrer par
-zone ; les couleurs et les icônes identifient les blessures. Cliquez sur une
-note pour lire sa description complète et survolez un état pour voir son nom.
-Pour tester l'ouverture au ciblage, activez l'œil et sélectionnez votre propre
-personnage. Le popup lit le carnet local, même si `/go` est fermé. Changer de
-cible referme l'aperçu automatique ; le bouton bandage reste utilisable
-indépendamment. Aucune note n'est envoyée.
+L'œil contrôle l'ouverture du popup GrosOrteil. Pour tester FleshWound, activez
+l'œil, ciblez votre personnage, puis cliquez sur le **bandage dans le popup
+GrosOrteil**. Les blessures ne s'ouvrent jamais automatiquement. Cette fenêtre
+en lecture seule reprend les couleurs et les icônes ; sa silhouette permet de
+filtrer par zone. Elle se ferme avec le popup GrosOrteil ou au changement de
+cible. Aucune note n'est envoyée.
 
 La silhouette vient de [FleshWound](https://github.com/ElRapt/FleshWound),
 sous licence Apache 2.0 ; voir les crédits dans `Textures/`.

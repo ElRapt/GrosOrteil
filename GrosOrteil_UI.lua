@@ -1570,7 +1570,7 @@ function ns.UI_Init()
   -- Popup-on-target toggle icon button, centered above the two sect buttons.
   local popupToggleBtn = CreateFrame("Button", nil, sidebar)
   popupToggleBtn:SetSize(26, 26)
-  popupToggleBtn:SetPoint("BOTTOM", sidebar, "BOTTOM", -17, SECT_BTN_H + NAV_PAD + 10)
+  popupToggleBtn:SetPoint("BOTTOM", sidebar, "BOTTOM", 0, SECT_BTN_H + NAV_PAD + 10)
   popupToggleBtn:SetFrameLevel(sidebar:GetFrameLevel() + 5)
   popupToggleBtn:SetNormalTexture("Interface\\Icons\\INV_Misc_Eye_01")
   popupToggleBtn:SetHighlightTexture("Interface\\Icons\\INV_Misc_Eye_01")
@@ -1598,7 +1598,7 @@ function ns.UI_Init()
     sdb.settings = sdb.settings or {}
     sdb.settings.popupOnTarget = not (sdb.settings.popupOnTarget ~= false)
     refreshPopupToggleBtn()
-    ns.WoundsPopup.OnTargetChanged(sdb.settings.popupOnTarget ~= false)
+    if ns.TargetPopup then ns.TargetPopup:OnTargetChanged() end
   end)
 
   popupToggleBtn:SetScript("OnEnter", function(self)
@@ -1619,23 +1619,6 @@ function ns.UI_Init()
   end)
 
   refreshPopupToggleBtn()
-
-  local woundsPopupBtn = CreateFrame("Button", nil, sidebar)
-  woundsPopupBtn:SetSize(26, 26)
-  woundsPopupBtn:SetPoint("LEFT", popupToggleBtn, "RIGHT", 8, 0)
-  woundsPopupBtn:SetFrameLevel(sidebar:GetFrameLevel() + 5)
-  woundsPopupBtn:SetNormalTexture("Interface\\Icons\\INV_Misc_Bandage_01")
-  woundsPopupBtn:SetHighlightTexture("Interface\\Icons\\INV_Misc_Bandage_01")
-  woundsPopupBtn:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-    GameTooltip:ClearLines()
-    GameTooltip:SetText("FleshWound")
-    GameTooltip:AddLine("Ouvrir ou fermer mon profil de blessures en lecture seule.", 1, 1, 1, true)
-    GameTooltip:AddLine("Pour tester au ciblage, active l'œil puis cible ton personnage.", 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  woundsPopupBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  UI.woundsPopupButton = woundsPopupBtn
 
   local distanceButton = mkButton(frame, "Distances", 92, 22, 0, 0, function()
     if ns.Distance then ns.Distance.Toggle() end
@@ -1747,7 +1730,6 @@ function ns.UI_Init()
   tabCtx.page = pageWounds
   ns.UI_BuildWoundsTab(tabCtx)
   ns.WoundsPopup.BindTargetPreview(tabCtx)
-  woundsPopupBtn:SetScript("OnClick", function() ns.WoundsPopup.Toggle(tabCtx) end)
 
   -- Familier — Fiche
   tabCtx.page = pagePetHP

@@ -396,7 +396,9 @@ local function getRPDisplayName(playerName)
 end
 
 local function hidePopup()
+  if ns.WoundsPopup then ns.WoundsPopup.Close() end
   if popupFrame then
+    if popupFrame.woundsButton then popupFrame.woundsButton:Hide() end
     if popupFrame.fadeOut and popupFrame:IsShown() and not popupFrame.fadeOut:IsPlaying() then
       popupFrame.fadeOut:Play()
     else
@@ -411,6 +413,12 @@ local function getSettings()
   local db = ns.GetDB and ns.GetDB() or {}
   db.settings = db.settings or {}
   return db.settings
+end
+
+-- Local identity only: matching character names are not enough.
+local function isSelfTarget()
+  local same = UnitIsUnit and UnitIsUnit("target", "player")
+  return not Shared.IsSecret(same) and same == true
 end
 
 local function createStatBar(parent, yOffset)
@@ -818,6 +826,29 @@ local function createPopup()
   popupFrame.closeButton:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -3, -2)
   popupFrame.closeButton:SetScript("OnClick", hidePopup)
 
+  if ns.WoundsPopup then
+    local bandage = CreateFrame("Button", nil, popupFrame)
+    bandage:SetSize(17, 17)
+    bandage:SetPoint("TOPRIGHT", popupFrame, "TOPRIGHT", -35, -4)
+    bandage:SetNormalTexture("Interface\\Icons\\INV_Misc_Bandage_01")
+    bandage:SetHighlightTexture("Interface\\Icons\\INV_Misc_Bandage_01", "ADD")
+    bandage:SetScript("OnClick", function()
+      if currentShownSender and not currentShownIsPet and isSelfTarget() and getSettings().popupOnTarget ~= false then
+        ns.WoundsPopup.ToggleForTarget(popupFrame)
+      end
+    end)
+    bandage:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:ClearLines()
+      GameTooltip:SetText("FleshWound")
+      GameTooltip:AddLine("Afficher les blessures du personnage.", 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    bandage:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bandage:Hide()
+    popupFrame.woundsButton = bandage
+    popupFrame:HookScript("OnHide", function() ns.WoundsPopup.Close() end)
+  end
+
   -- Stabilisé/Agonie banner (shown only when HP == 0); agonie pulses.
   popupFrame.statusBanner = popupFrame:CreateFontString(nil, "OVERLAY")
   popupFrame.statusBanner:SetFont("Fonts\\FRIZQT__.TTF", 15, "OUTLINE")
@@ -871,6 +902,9 @@ local function showForState(targetName, state, petOnly)
     end
   end
   currentShownIsPet = petOnly and true or false
+  if popupFrame.woundsButton then
+    popupFrame.woundsButton:SetShown(not petOnly and isSelfTarget() and getSettings().popupOnTarget ~= false)
+  end
 
   if petOnly then
     local pet = state.pet
@@ -1199,6 +1233,9 @@ function Popup:OnStateReceived(sender, state)
   -- if the user is currently hovering this unit (state just became available).
   if tryShowHover then tryShowHover() end
 
+  -- A local target never needs a remote state reply.
+  if isSelfTarget() then return end
+
   -- If popup is already showing for this sender, refresh it in-place.
   local shownKey = normalizeName(currentShownSender)
   if popupFrame and popupFrame:IsShown() and shownKey and namesMatch(senderKey, shownKey) then
@@ -1239,7 +1276,6 @@ function Popup:OnTargetChanged()
   pendingTargetIsPet = false
 
   local settings = getSettings()
-  if ns.WoundsPopup then ns.WoundsPopup.OnTargetChanged(settings.popupOnTarget ~= false) end
   if settings.popupOnTarget == false then
     return
   end
@@ -1250,6 +1286,11 @@ function Popup:OnTargetChanged()
 
   local targetName, isPet = resolveStateNameForUnit("target")
   if not targetName then
+    return
+  end
+
+  if not isPet and isSelfTarget() and ns.Core and ns.Core.state then
+    showForState(targetName, ns.Core.state, false)
     return
   end
 
