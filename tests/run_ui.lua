@@ -46,14 +46,17 @@ T.describe("Complete UI integration", function()
     noErrors()
   end)
   T.it("toggles typing from the main frame and keeps its footer controls apart", function()
+    T.assertFalse(ns.Typing.IsEnabled())
+    T.assertNil(ns.GetDB().settings.typingIndicators)
+    T.assertEq(UI.typingButton:GetText(), "Saisie : masquée")
+    UI.typingButton:RunScript("OnClick")
     T.assertTrue(ns.Typing.IsEnabled())
+    T.assertTrue(ns.GetDB().settings.typingIndicators)
+    T.assertEq(UI.typingButton:GetText(), "Saisie : activée")
     UI.typingButton:RunScript("OnClick")
     T.assertFalse(ns.Typing.IsEnabled())
     T.assertFalse(ns.GetDB().settings.typingIndicators)
     T.assertEq(UI.typingButton:GetText(), "Saisie : masquée")
-    UI.typingButton:RunScript("OnClick")
-    T.assertTrue(ns.Typing.IsEnabled())
-    T.assertEq(UI.typingButton:GetText(), "Saisie : activée")
     frames.layout()
     T.assertTrue(UI.typingButton:GetLeft() > UI.distanceButton:GetRight())
     T.assertTrue(UI.typingButton:GetRight() < UI.frame:GetRight())
@@ -102,6 +105,74 @@ T.describe("Complete UI integration", function()
     T.assertFalse(Theme.IsPending())
     UI.setTab(1)
     noErrors()
+  end)
+  T.it("keeps flat edges inside narrow buttons, wide affixes and theme chips", function()
+    UI.setSidebarSection(1)
+    UI.setTab(UI.TAB_IDS.PLAYER_MAIN)
+    local small = button("-")
+    local edges = assert(small._goFlatEdges)
+    local ancestor = small:GetParent()
+    while ancestor and not ancestor._scrollOwner do ancestor = ancestor:GetParent() end
+    local scroll = assert(ancestor and ancestor._scrollOwner)
+    local before = { border = Theme.GetOption("border"), borderSize = Theme.GetOption("borderSize") }
+    local oldPixelUtil, oldScroll = _G.PixelUtil, scroll:GetVerticalScroll()
+    _G.PixelUtil = {GetPixelToUIUnitFactor = function() return 1.5 end}
+    local ok, err = pcall(function()
+      T.assertTrue(Theme.SetOptions({border = "flat", borderSize = 1}))
+      frames.fire("UI_SCALE_CHANGED")
+      T.assertNil(small._backdropInfo.edgeFile)
+      local wide = {
+        UI.rangedToggle,
+        assert(find(function(f) return f._affixKey == "CAMBUSE_REGEN" end)),
+        assert(find(function(f) return f._affixKey == "ELIXIR_PUISSANCE" end)),
+      }
+      for _, key in ipairs({"border", "background"}) do
+        for _, b in ipairs(UI.themeControls[key].buttons) do wide[#wide+1] = b end
+      end
+      for _, b in ipairs(wide) do
+        local e = assert(b._goFlatEdges, b:GetText())
+        T.assertTrue(b:GetWidth() > 32)
+        T.assertNil(b._backdropInfo.edgeFile)
+        T.assertTrue(e.top:IsShown())
+        T.assertNear(e.top:GetWidth(), b:GetWidth())
+        T.assertNear(e.top:GetTop(), b:GetTop())
+        T.assertNear(e.bottom:GetBottom(), b:GetBottom())
+        T.assertNear(e.top._color[4], b._borderColor[4])
+      end
+      for _, offset in ipairs({0, 0.25, 0.51, 1.7}) do
+        scroll:SetVerticalScroll(offset)
+        T.assertNear(edges.top:GetHeight(), 1.5 / small:GetEffectiveScale())
+        T.assertNear(edges.top:GetTop(), small:GetTop())
+        T.assertNear(edges.bottom:GetBottom(), small:GetBottom())
+        T.assertNear(edges.left:GetLeft(), (small:GetLeft()))
+        T.assertNear(edges.right:GetRight(), small:GetRight())
+        T.assertNear(edges.left:GetTop(), edges.top:GetBottom())
+        T.assertNear(edges.right:GetBottom(), edges.bottom:GetTop())
+      end
+      small:Disable()
+      for _, edge in pairs(edges) do
+        T.assertEq(edge:GetParent(), small)
+        T.assertFalse(edge._snapToPixelGrid)
+        T.assertEq(edge._texelSnappingBias, 0)
+        T.assertTrue(edge:IsShown())
+        T.assertNear(edge._color[4], .35)
+      end
+      small:Enable()
+      local custom = { .20, .70, .90 }
+      Theme.BindColor(small, "SetBackdropBorderColor", custom, .65)
+      T.assertNear(edges.top._color[2], .70)
+      T.assertNear(edges.top._color[4], .65)
+      small:Disable(); small:Enable()
+      T.assertTrue(Theme.SetOption("border", "none"))
+      T.assertFalse(edges.top:IsShown())
+      T.assertTrue(Theme.SetOption("border", "tooltip"))
+      T.assertFalse(edges.top:IsShown())
+      T.assertNotNil(small._backdropInfo.edgeFile)
+    end)
+    _G.PixelUtil = oldPixelUtil
+    scroll:SetVerticalScroll(oldScroll)
+    Theme.SetOptions(before)
+    if not ok then error(err, 0) end
   end)
   T.it("loads the actual TOC and initializes all pages exactly once", function()
     T.assertNotNil(ns.Guard); T.assertNotNil(Core.PercentageHeal); T.assertNotNil(Core.PetPercentageHeal)

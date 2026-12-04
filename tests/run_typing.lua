@@ -99,6 +99,22 @@ local function withDiagnostics(fn)
   if not ok then error(err,0) end
 end
 T.describe("Typing indicators",function()
+  T.it("starts disabled with no saved preference, without polling or showing peers",function()
+    T.assertNil(ns.GetDB().settings.typingIndicators)
+    T.assertFalse(typing.IsEnabled())
+    T.assertNil(timer)
+    receive("Alice-TestRealm", "WHISPER")
+    T.assertFalse(summary:IsShown())
+    T.assertEq(#mocks.sentMessages, 0)
+  end)
+  T.it("reads explicit saved choices without replacing them",function()
+    local settings = ns.GetDB().settings
+    settings.typingIndicators = true
+    T.assertTrue(typing.IsEnabled())
+    settings.typingIndicators = false
+    T.assertFalse(typing.IsEnabled())
+    settings.typingIndicators = nil
+  end)
   T.it("previews a local whisper indicator through the receiver without network traffic",function()
     reset()
     withDiagnostics(function()
