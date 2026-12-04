@@ -92,9 +92,9 @@ function ns.UI_BuildWoundsTab(ctx)
   scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
   scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -24, 0)
   local child = CreateFrame("Frame", nil, scroll)
-  child:SetSize(438, 370); scroll:SetScrollChild(child)
+  child:SetSize(438, 403); scroll:SetScrollChild(child)
   local root = CreateFrame("Frame", nil, child)
-  root:SetSize(420, 366); root:SetPoint("TOP", child, "TOP", 0, -3)
+  root:SetSize(420, 399); root:SetPoint("TOP", child, "TOP", 0, -3)
   local function sizeChild()
     local width = scroll:GetWidth()
     if width and width >= 432 then child:SetWidth(width) end
@@ -125,7 +125,7 @@ function ns.UI_BuildWoundsTab(ctx)
   Theme.SectionHeader(root, "Blessures RP", -3, 420)
   label(root, "Notes privées et sans effet sur les PV, les seuils ou les soins.", 0, -29, 420, C.TEXT_DIM)
   local left = panel(root, 0, -49, 157, 265)
-  local right = panel(root, 165, -49, 255, 265)
+  local right = panel(root, 165, -49, 255, 297)
   local filter, offset, draft, pendingDelete = nil, 1, nil, false
   local refresh
 
@@ -183,7 +183,7 @@ function ns.UI_BuildWoundsTab(ctx)
   ui.range = label(list, "", 59, -210, 135, C.TEXT_DIM); ui.range:SetJustifyH("CENTER")
   ui.previous:SetScript("OnClick", function() offset = math.max(1, offset - ROWS); refresh() end)
   ui.next:SetScript("OnClick", function() offset = offset + ROWS; refresh() end)
-  ui.feedback = label(root, "", 0, -324, 420, C.TEXT_DIM)
+  ui.feedback = label(root, "", 0, -354, 420, C.TEXT_DIM)
   ui.feedback:SetHeight(34)
   local function feedback(text, failure)
     ui.feedback:SetText(text or "")
@@ -191,10 +191,20 @@ function ns.UI_BuildWoundsTab(ctx)
   end
 
   ui.editTitle = label(editor, "", 10, -10, 235, C.TEXT_TITLE)
-  ui.severityTitle = label(editor, "", 10, -30, 235, C.TEXT_DIM)
+  label(editor, "Titre", 10, -29, 235, C.TEXT_DIM)
+  local titleWrap = panel(editor, 10, -44, 235, 23)
+  local title = CreateFrame("EditBox", nil, titleWrap)
+  title:SetPoint("TOPLEFT", titleWrap, "TOPLEFT", 5, -2)
+  title:SetPoint("BOTTOMRIGHT", titleWrap, "BOTTOMRIGHT", -5, 2)
+  title:SetAutoFocus(false); title:SetFontObject("GameFontHighlightSmall")
+  if title.SetMaxBytes then title:SetMaxBytes(W.MAX_TITLE_BYTES) end
+  title:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  Theme.BindColor(title, "SetTextColor", C.TEXT_BRIGHT, 1)
+  ui.noteTitle = title
+  ui.severityTitle = label(editor, "", 10, -74, 235, C.TEXT_DIM)
   for i, key in ipairs(W.SEVERITIES) do
     local token, descriptor = key, SEVERITY[key]
-    local b = button(editor, LEVEL_LABEL[token], 29, 27, 10 + (i - 1) * 34, -47)
+    local b = button(editor, LEVEL_LABEL[token], 29, 27, 10 + (i - 1) * 34, -90)
     b.swatch = b:CreateTexture(nil, "ARTWORK")
     b.swatch:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 2, 2)
     b.swatch:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
@@ -210,13 +220,13 @@ function ns.UI_BuildWoundsTab(ctx)
     b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     ui.severities[token] = b
   end
-  ui.statusTitle = label(editor, "États", 10, -82, 235, C.TEXT_DIM)
+  ui.statusTitle = label(editor, "États", 10, -123, 235, C.TEXT_DIM)
   local statusIndex = 0
   local selectedIconTint = {r = .46, g = .70, b = .87}
   for _, key in ipairs(W.STATUSES) do
     if key ~= "none" then
       local token = key
-      local b = button(editor, "", 29, 29, 10 + statusIndex * 34, -98)
+      local b = button(editor, "", 29, 29, 10 + statusIndex * 34, -138)
       b.icon = b:CreateTexture(nil, "ARTWORK")
       b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3)
       b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
@@ -238,8 +248,8 @@ function ns.UI_BuildWoundsTab(ctx)
       statusIndex = statusIndex + 1
     end
   end
-  label(editor, "Description", 10, -136, 235, C.TEXT_DIM)
-  local noteWrap = panel(editor, 10, -152, 235, 73)
+  label(editor, "Description supplémentaire (facultative)", 10, -173, 235, C.TEXT_DIM)
+  local noteWrap = panel(editor, 10, -190, 235, 66)
   local noteScroll = CreateFrame("ScrollFrame", nil, noteWrap, "UIPanelScrollFrameTemplate")
   noteScroll:SetPoint("TOPLEFT", noteWrap, "TOPLEFT", 5, -4)
   noteScroll:SetPoint("BOTTOMRIGHT", noteWrap, "BOTTOMRIGHT", -23, 4)
@@ -268,11 +278,11 @@ function ns.UI_BuildWoundsTab(ctx)
       noteScroll:SetVerticalScroll(math.max(0, bottom - noteScroll:GetHeight()))
     end
   end)
-  ui.save = button(editor, "Enregistrer", 93, 25, 10, -232)
-  ui.cancel = button(editor, "Annuler", 65, 25, 106, -232)
-  ui.delete = compact(button(editor, "Effacer...", 71, 25, 174, -232), 71)
-  ui.deleteConfirm = button(editor, "Confirmer la suppression", 155, 25, 10, -232)
-  ui.deleteCancel = button(editor, "Annuler", 74, 25, 171, -232)
+  ui.save = button(editor, "Enregistrer", 93, 25, 10, -264)
+  ui.cancel = button(editor, "Annuler", 65, 25, 106, -264)
+  ui.delete = compact(button(editor, "Effacer...", 71, 25, 174, -264), 71)
+  ui.deleteConfirm = button(editor, "Confirmer la suppression", 155, 25, 10, -264)
+  ui.deleteCancel = button(editor, "Annuler", 74, 25, 171, -264)
   Theme.StyleButton(ui.save, "primary")
   Theme.StyleButton(ui.delete, "danger")
   Theme.StyleButton(ui.deleteConfirm, "danger")
@@ -282,9 +292,10 @@ function ns.UI_BuildWoundsTab(ctx)
       severity = row and row.severity or "unknown", statuses = {} }
     for _, token in ipairs(row and row.statuses or {}) do draft.statuses[token] = true end
     pendingDelete = false
-    note:SetText(row and row.text or "")
+    title:SetText(row and row.title or ""); title:SetCursorPosition(0)
+    note:SetText(row and row.description or "")
     note:SetCursorPosition(0); noteScroll:SetVerticalScroll(0); syncNoteRect()
-    feedback("Saisis une description, puis enregistre la note.")
+    feedback("Donne un titre à la note. Tu peux ajouter une description.")
     refresh()
   end
   ui.add:SetScript("OnClick", function() openDraft() end)
@@ -296,7 +307,8 @@ function ns.UI_BuildWoundsTab(ctx)
       local severity = SEVERITY[entry.severity] or SEVERITY.unknown
       GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:ClearLines()
       GameTooltip:AddLine(REGIONS[entry.region][1] .. " - " .. severity[1], severity[2], severity[3], severity[4])
-      if entry.text ~= "" then GameTooltip:AddLine(quietText(entry.text), 1, 1, 1, true) end
+      GameTooltip:AddLine(quietText(entry.title), 1, 1, 1, true)
+      if entry.description ~= "" then GameTooltip:AddLine(quietText(entry.description), 1, 1, 1, true) end
       local statuses = {}
       for _, token in ipairs(entry.statuses) do if STATUS[token] then statuses[#statuses + 1] = STATUS[token] end end
       if #statuses > 0 then GameTooltip:AddLine(table.concat(statuses, ", "), 1, 1, 1, true) end
@@ -307,6 +319,7 @@ function ns.UI_BuildWoundsTab(ctx)
 
   local function closeDraft(text)
     draft, pendingDelete = nil, false
+    title:ClearFocus(); title:SetText("")
     note:ClearFocus(); note:SetText("")
     feedback(text); refresh()
   end
@@ -318,11 +331,15 @@ function ns.UI_BuildWoundsTab(ctx)
       if token ~= "none" and draft.statuses[token] then statuses[#statuses + 1] = token end
     end
     local text = note:GetText()
-    if not text:find("%S") then feedback("Saisis une description avant d'enregistrer.", true); return end
+    local heading = title:GetText()
+    if not heading:find("%S") then feedback("Indique un titre avant d'enregistrer.", true); title:SetFocus(); return end
+    if #heading > W.MAX_TITLE_BYTES or heading:find("[%c]") then
+      feedback("Le titre est trop long ou contient un saut de ligne.", true); return
+    end
     if #text > (W.MAX_TEXT_BYTES or 4096) then feedback("La description est trop longue.", true); return end
     local saved
-    if draft.id then saved = W.Update(draft.id, draft.region, text, draft.severity, statuses)
-    else saved = W.Add(draft.region, text, draft.severity, statuses) end
+    if draft.id then saved = W.Update(draft.id, draft.region, heading, text, draft.severity, statuses)
+    else saved = W.Add(draft.region, heading, text, draft.severity, statuses) end
     if not saved then feedback("Impossible d'enregistrer cette note.", true); return end
     filter, offset = draft.region, 1
     closeDraft("Note enregistrée.")
@@ -398,7 +415,7 @@ function ns.UI_BuildWoundsTab(ctx)
         row.entry = entry
         if entry then
           local zone = filter and "" or (REGIONS[entry.region][1] .. " - ")
-          row:SetText(zone .. quietText(entry.text))
+          row:SetText(zone .. quietText(entry.title))
           paintVisualRow(row, entry, 235)
           row:Show()
         else row:Hide() end
@@ -414,10 +431,10 @@ function ns.UI_BuildWoundsTab(ctx)
     sizeChild(); refresh()
   end)
   page:HookScript("OnHide", function()
-    note:ClearFocus()
+    title:ClearFocus(); note:ClearFocus()
     if pendingDelete then
       pendingDelete = false
-      feedback(draft and "Saisis une description, puis enregistre la note." or nil)
+      feedback(draft and "Donne un titre à la note. Tu peux ajouter une description." or nil)
     end
   end)
   refresh()
@@ -501,6 +518,10 @@ local function buildPopup(ctx)
       ui.detailScroll:SetVerticalScroll(0)
       ui.refresh()
     end)
+    row:HookScript("OnEnter", function(self)
+      if self.entry then statusTooltip(self, plain(self.entry.title)) end
+    end)
+    row:HookScript("OnLeave", function() GameTooltip:Hide() end)
     visualRow(row, 257)
     ui.rows[i] = row
   end
@@ -513,11 +534,13 @@ local function buildPopup(ctx)
   ui.range = label(list, "", 205, -272, 159, C.TEXT_DIM); ui.range:SetJustifyH("CENTER")
 
   local detail = CreateFrame("Frame", nil, win); detail:SetAllPoints(win); detail:Hide()
+  ui.detailTitle = label(detail, "", 156, -93, 257, C.TEXT_BRIGHT)
+  ui.detailTitle:SetMaxLines(1)
   ui.detailStatuses = {}
   for i = 1, 7 do
     local badge = CreateFrame("Frame", nil, detail)
     badge:SetSize(23, 23)
-    badge:SetPoint("TOPLEFT", detail, "TOPLEFT", 156 + (i - 1) * 29, -93)
+    badge:SetPoint("TOPLEFT", detail, "TOPLEFT", 156 + (i - 1) * 29, -113)
     badge:EnableMouse(true)
     badge.icon = badge:CreateTexture(nil, "ARTWORK")
     badge.icon:SetAllPoints(badge); badge.icon:SetTexCoord(.07, .93, .07, .93)
@@ -528,9 +551,9 @@ local function buildPopup(ctx)
     ui.detailStatuses[i] = badge
   end
   local scroll = CreateFrame("ScrollFrame", nil, detail, "UIPanelScrollFrameTemplate")
-  scroll:SetSize(233, 151)
+  scroll:SetSize(233, 134)
   local child = CreateFrame("Frame", nil, scroll)
-  child:SetSize(233, 167); scroll:SetScrollChild(child)
+  child:SetSize(233, 134); scroll:SetScrollChild(child)
   ui.detailScroll = scroll
   ui.detailText = label(child, "", 0, 0, 228, C.TEXT_BRIGHT)
   ui.detailText:SetWordWrap(true)
@@ -572,10 +595,11 @@ local function buildPopup(ctx)
         badge:SetShown(badge.token ~= nil)
       end
       scroll:ClearAllPoints()
-      scroll:SetPoint("TOPLEFT", detail, "TOPLEFT", 156, #statuses > 0 and -123 or -97)
-      ui.detailText:SetText(plain(active.text))
+      scroll:SetPoint("TOPLEFT", detail, "TOPLEFT", 156, #statuses > 0 and -143 or -115)
+      ui.detailTitle:SetText(plain(active.title))
+      ui.detailText:SetText(active.description == "" and "Aucune description supplémentaire." or plain(active.description))
       local textHeight = ui.detailText.GetStringHeight and ui.detailText:GetStringHeight() or 0
-      child:SetHeight(math.max(167, textHeight + 4))
+      child:SetHeight(math.max(134, textHeight + 4))
       return
     end
     selected = nil
@@ -589,7 +613,7 @@ local function buildPopup(ctx)
       row.entry = entry
       if entry then
         local region = filter and "" or (REGIONS[entry.region][1] .. " - ")
-        row:SetText(region .. plain(entry.text:gsub("[\r\n]+", " ")))
+        row:SetText(region .. plain(entry.title))
         paintVisualRow(row, entry, 257)
       end
       row:SetShown(entry ~= nil)

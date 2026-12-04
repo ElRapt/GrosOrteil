@@ -114,6 +114,8 @@ les définitions personnalisées.
 Dans `/go` → **Personnage** → **Blessures**, sélectionnez une zone de la
 silhouette pour choisir la zone. La palette colorée règle la gravité et les
 icônes de bandage, fracture, saignement, etc. activent les états à afficher.
+Chaque note a un **titre** et une **description supplémentaire** facultative.
+Les anciennes notes gardent leur texte intégral et dérivent un titre de la première ligne.
 Le carnet reste local à ce personnage. Il ne modifie ni les PV, ni les
 blessures de combat, ni les affixes, et n'est pas envoyé aux autres joueurs.
 
