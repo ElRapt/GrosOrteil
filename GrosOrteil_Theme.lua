@@ -141,8 +141,11 @@ function Theme.BindColor(region, method, rgb, alpha)
   region[method](region, rgb[1], rgb[2], rgb[3], alpha or rgb[4] or 1)
   -- Button-specific callers can bind a custom border directly, e.g. a
   -- stabilization state. Keep the explicit flat edges in the same palette.
-  if method == "SetBackdropBorderColor" and region._goFlatEdges then
-    for _, edge in pairs(region._goFlatEdges) do Theme.BindColor(edge, "SetColorTexture", rgb, alpha) end
+  if method == "SetBackdropBorderColor" then
+    local edges = rawget(region, "_goFlatEdges")
+    if edges then
+      for _, edge in pairs(edges) do Theme.BindColor(edge, "SetColorTexture", rgb, alpha) end
+    end
   end
 end
 
