@@ -139,6 +139,14 @@ function Theme.BindColor(region, method, rgb, alpha)
   if not value then value = {}; entry[method] = value end
   value.rgb, value.alpha = rgb, alpha
   region[method](region, rgb[1], rgb[2], rgb[3], alpha or rgb[4] or 1)
+  -- Button-specific callers can bind a custom border directly, e.g. a
+  -- stabilization state. Keep the explicit flat edges in the same palette.
+  if method == "SetBackdropBorderColor" then
+    local edges = rawget(region, "_goFlatEdges")
+    if edges then
+      for _, edge in pairs(edges) do Theme.BindColor(edge, "SetColorTexture", rgb, alpha) end
+    end
+  end
 end
 
 function Theme.BindBackdrop(frame)
@@ -492,6 +500,63 @@ function Theme.AddHover(button)
   button:HookScript("OnHide", clear)
 end
 
+-- Flat backdrop edges are tiled and pixel-snapped separately. Thin edges
+-- can disappear at fractional translations in a ScrollFrame. Draw styled-button
+-- flat outlines as four filled strips, still owned and clipped by the button.
+local function sizeFlatOutline(button)
+  local scale = button:GetEffectiveScale()
+  local pixel = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and scale > 0
+    and PixelUtil.GetPixelToUIUnitFactor() / scale or 1
+  local t = math.min(math.max(style.borderSize, pixel), button:GetWidth() / 2, button:GetHeight() / 2)
+  local edges = button._goFlatEdges
+  edges.top:SetHeight(t); edges.bottom:SetHeight(t)
+  for _, side in ipairs({"left", "right"}) do
+    local edge = edges[side]
+    local upper = side == "left" and "TOPLEFT" or "TOPRIGHT"
+    local lower = side == "left" and "BOTTOMLEFT" or "BOTTOMRIGHT"
+    edge:SetPoint(upper, button, upper, 0, -t)
+    edge:SetPoint(lower, button, lower, 0, t)
+    edge:SetWidth(t)
+  end
+end
+
+local function applyFlatOutline(button)
+  local flat = style.border == "flat"
+  if flat then
+    -- Reuse a backdrop only while its insets remain current.
+    local backdrop = Theme.Backdrop
+    if button._goFlatBasis ~= backdrop then
+      button._goFlatBasis = backdrop
+      button._goFlatBackdrop = {bgFile = backdrop.bgFile, insets = backdrop.insets}
+    end
+    button:SetBackdrop(button._goFlatBackdrop)
+    sizeFlatOutline(button)
+  else
+    button:SetBackdrop(Theme.Backdrop)
+  end
+  for _, edge in pairs(button._goFlatEdges) do edge:SetShown(flat) end
+end
+
+local function buildFlatOutline(button)
+  local edges = {}
+  for _, side in ipairs({"top", "bottom", "left", "right"}) do
+    local edge = button:CreateTexture(nil, "BORDER")
+    if edge.SetSnapToPixelGrid then edge:SetSnapToPixelGrid(false) end
+    if edge.SetTexelSnappingBias then edge:SetTexelSnappingBias(0) end
+    edges[side] = edge
+  end
+  edges.top:SetPoint("TOPLEFT", button); edges.top:SetPoint("TOPRIGHT", button)
+  edges.bottom:SetPoint("BOTTOMLEFT", button); edges.bottom:SetPoint("BOTTOMRIGHT", button)
+  button._goFlatEdges = edges
+  local function resize(self)
+    if style.border == "flat" then sizeFlatOutline(self) end
+  end
+  button:HookScript("OnSizeChanged", resize)
+  button:HookScript("OnShow", resize)
+  surfaces[button] = "styledButton"
+  applyFlatOutline(button)
+end
+
 local function buttonColors(button)
   local role, selection = button._goRole, rawget(button, "_goSelection")
   local enabled = button:IsEnabled()
@@ -518,7 +583,7 @@ function Theme.StyleButton(button, role)
   button._goRole = role
   if not rawget(button, "_goStyled") then
     button._goStyled = true
-    Theme.BindBackdrop(button)
+    buildFlatOutline(button)
     local enable, disable = button.Enable, button.Disable
     function button:Enable()
       if self:IsEnabled() then return end
@@ -613,6 +678,7 @@ apply = function()
       if rawget(frame, "_goRails") then Theme.ApplyBoardRails(frame) end
     elseif skin == "plaque" then plaqueSkin(frame)
     elseif skin == "bar" then frame:SetStatusBarTexture(Theme.Textures.STATUSBAR)
+    elseif skin == "styledButton" then applyFlatOutline(frame)
     else frame:SetBackdrop(Theme.Backdrop) end
   end
   for region, entry in pairs(colors) do
@@ -623,4 +689,14 @@ apply = function()
   end
   if ns.UI and ns.UI.RefreshThemes then ns.UI.RefreshThemes() end
 end
-events:SetScript("OnEvent", function() apply() end)
+events:RegisterEvent("UI_SCALE_CHANGED")
+events:RegisterEvent("DISPLAY_SIZE_CHANGED")
+events:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_REGEN_ENABLED" then
+    apply()
+  elseif style.border == "flat" then
+    for frame, skin in pairs(surfaces) do
+      if skin == "styledButton" then sizeFlatOutline(frame) end
+    end
+  end
+end)
