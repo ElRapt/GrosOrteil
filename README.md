@@ -101,3 +101,11 @@ relancer sa durée. Désactivez-le pour changer ses statistiques ou sa durée.
 activation et passage de tour sont compatibles avec **Annuler / Rétablir**.
 Seules les statistiques résultantes sont synchronisées avec le groupe, pas
 les définitions personnalisées.
+
+## Bouclier de mana (mage)
+
+Tant qu'il est actif, l'armure configurée du bouclier de mana (25 par défaut)
+remplace l'armure normale, invulnérable et temporaire pour le calcul des dégâts.
+Le reste du coup est absorbé par le mana, puis par les PV. Le coup qui brise le
+bouclier utilise encore sa réduction ; le coup suivant reprend l'armure de la
+fiche. Les dégâts directs continuent d'ignorer le bouclier.
