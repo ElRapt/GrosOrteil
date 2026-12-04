@@ -236,6 +236,13 @@ function ns.UI_BuildCustomAffixes(ctx, page, isPet)
       GameTooltip:AddLine(def.name, def.color.r, def.color.g, def.color.b)
       GameTooltip:AddLine(Affixes.Summary(def), 1, 1, 1, true)
       GameTooltip:AddLine(def.duration and ("Durée : " .. def.duration .. " tours") or "Durée illimitée", 1, 1, 1)
+      for _, effect in ipairs(def.effects) do
+        if effect.stat == "maxHp" and effect.value < 0 then
+          local endLabel = def.duration and "Au retrait ou à l’expiration" or "Au retrait"
+          GameTooltip:AddLine(endLabel .. ", ce malus peut rendre des PV actuels, même à 0 PV.", 1, 0.82, 0.4, true)
+          break
+        end
+      end
       GameTooltip:Show()
     end)
     card.toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
