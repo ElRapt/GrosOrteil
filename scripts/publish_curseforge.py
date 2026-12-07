@@ -77,6 +77,8 @@ def main():
     if not token:
         print("CurseForge submission skipped: CURSEFORGE_API_TOKEN is not configured.")
         return
+    if not re.fullmatch(r"[!-~]+", token):
+        raise SystemExit("CURSEFORGE_API_TOKEN must contain one printable ASCII token.")
     if os.environ.get("GITHUB_RUN_ATTEMPT") != "1":
         print("CurseForge submission skipped on re-run. Check CurseForge before manually uploading.")
         return

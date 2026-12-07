@@ -32,6 +32,9 @@ class ReleasePublishingTest(unittest.TestCase):
             with patch.dict(os.environ, {**env, "CURSEFORGE_API_TOKEN": "dummy",
                                          "GITHUB_RUN_ATTEMPT": "2"}, clear=True):
                 publish.main()
+            with patch.dict(os.environ, {**env, "CURSEFORGE_API_TOKEN": "bad\ntoken"}, clear=True):
+                with self.assertRaisesRegex(SystemExit, "one printable ASCII token"):
+                    publish.main()
             with patch.dict(os.environ, {**env, "CURSEFORGE_API_TOKEN": "dummy",
                                          "GITHUB_REF_TYPE": "branch"}, clear=True):
                 with self.assertRaises(SystemExit):
