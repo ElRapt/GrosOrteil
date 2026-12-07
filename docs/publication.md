@@ -11,4 +11,4 @@
 
 GitHub Actions teste et empaquette ce commit, conserve le ZIP comme artefact, puis le soumet au [projet Gros Orteil (1491792)](https://www.curseforge.com/wow/addons/gros-orteil). Les PR, pushes sans tag et releases GitHub ne déclenchent pas cet envoi. Sans jeton, seul l’artefact GitHub est créé. Un identifiant de fichier dans le journal indique une soumission acceptée, pas nécessairement une publication immédiate.
 
-Le workflow ne renvoie pas le fichier lors d’une relance. Si l’envoi échoue ou reste incertain, vérifiez d’abord les fichiers dans CurseForge Authors. Si la version n’y est pas présente, envoyez manuellement le ZIP depuis l’artefact Actions, sans déplacer ni recréer le tag.
+Le workflow ne renvoie pas le fichier lors d’une relance. Si l’envoi échoue ou reste incertain, vérifiez d’abord les fichiers dans CurseForge Authors. Si la version n’y est pas présente, ouvrez l’archive téléchargée depuis Actions et envoyez uniquement le ZIP `GrosOrteil-vX.Y.Z.zip` qu’elle contient, sans déplacer ni recréer le tag. L’archive extérieure n’est pas installable : seul le ZIP intérieur contient `GrosOrteil/GrosOrteil.toc`.
