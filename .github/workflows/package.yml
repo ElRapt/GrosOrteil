@@ -7,13 +7,26 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
   package:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Verify the tag belongs to main
+        run: |
+          test "$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}")" = "$(git rev-parse HEAD)"
+          git merge-base --is-ancestor HEAD origin/main
       - name: Build and verify installable ZIP
         run: python3 scripts/package_release.py "$GITHUB_REF_NAME"
       - name: Upload release ZIP artifact
@@ -23,3 +36,8 @@ jobs:
           path: releases/GrosOrteil-${{ github.ref_name }}.zip
           if-no-files-found: error
           compression-level: 0
+      - name: Submit verified ZIP to CurseForge
+        if: github.event.created == true && github.event.forced == false && github.event.deleted == false && github.repository == 'ElRapt/GrosOrteil'
+        env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+        run: python3 scripts/publish_curseforge.py
