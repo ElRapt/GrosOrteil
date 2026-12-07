@@ -37,6 +37,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - name: Submit verified ZIP to CurseForge
+        if: github.event.created == true && github.event.forced == false && github.event.deleted == false && github.repository == 'ElRapt/GrosOrteil'
         env:
           CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
         run: python3 scripts/publish_curseforge.py
