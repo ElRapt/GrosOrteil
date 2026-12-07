@@ -1,6 +1,7 @@
 name: Lua tests
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
@@ -17,6 +18,9 @@ jobs:
         lua: ['5.1', '5.4']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check CurseForge release metadata and upload guards
+        if: matrix.lua == '5.1'
+        run: python3 -m unittest discover -s tests -p test_curseforge_publish.py
       - name: Install Lua
         run: sudo apt-get update && sudo apt-get install -y lua${{ matrix.lua }}
       - name: Logic regressions

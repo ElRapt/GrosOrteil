@@ -22,3 +22,4 @@ GrosOrteil s’adresse aux rôlistes qui jouent des combats narratifs, en petit 
 
 - [Guide d’utilisation](docs/guide-utilisation.md) : montures RP, affixes, Cambuse, bouclier de mana et indicateurs de saisie.
 - [Tests et vérifications en jeu](tests/README.md) : procédures de test et limites du calcul de distance.
+- [Publication d’une version](docs/publication.md) : jeton CurseForge et tags Git.
