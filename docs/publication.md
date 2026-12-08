@@ -1,7 +1,7 @@
 # Publier une version de GrosOrteil
 
 1. Dans CurseForge Authors, créez un [jeton d’envoi](https://support.curseforge.com/support/solutions/articles/9000197321). Dans le dépôt GitHub, ajoutez-le dans **Settings → Secrets and variables → Actions → New repository secret**, sous le nom `CURSEFORGE_API_TOKEN`. Ne l’inscrivez ni dans le dépôt ni dans les journaux.
-2. Sur un commit de `main`, mettez à jour `## Version` dans `GrosOrteil.toc`. `## Interface` détermine la version Retail envoyée (par exemple, `120107` devient `12.1.7`).
+2. Sur un commit de `main`, mettez à jour `## Version` dans `GrosOrteil.toc`. `## Interface` détermine la version Retail (par exemple, `120107` devient `12.1.7`). Le workflow récupère son identifiant numérique exact dans le catalogue CurseForge. Sans correspondance Retail unique, l’envoi est bloqué et le ZIP reste disponible.
 3. Créez et poussez un **nouveau** tag `vX.Y.Z` assorti à la version du TOC. Le texte d’un tag annoté devient le changelog CurseForge. Exemple si la version du TOC est `2.7.1` :
 
    ```sh
